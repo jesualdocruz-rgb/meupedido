@@ -109,15 +109,20 @@ novo e defina as variáveis de ambiente `DB_ENGINE=postgresql`, `DB_NAME`,
 `DB_USER`, `DB_PASSWORD`, `DB_HOST` e `DB_PORT` antes de rodar `migrate`
 (detalhes em `meupedido/settings.py`).
 
-## Próximos passos (opcionais, não incluídos nesta entrega)
+## Publicação online (Vercel)
 
-- **GitHub:** versionar o código (`git init`, `git add .`, `git commit`,
-  criar o repositório e `git push`). O `.gitignore` já ignora `.venv/`.
-- **Publicação online (Render/Vercel):** o Django roda bem no Render
-  (serviço web Python + PostgreSQL). Antes de publicar é preciso ajustar para
-  produção: `DJANGO_DEBUG=0`, `SECRET_KEY` e `ALLOWED_HOSTS` por variável de
-  ambiente, `python manage.py collectstatic`, servidor WSGI (ex.: gunicorn) e
-  trocar as senhas de demonstração. A Vercel é voltada a sites estáticos e
-  funções serverless, então para Django o Render costuma ser mais simples.
+O projeto já está preparado para a Vercel: `api/index.py` expõe o Django
+como função Python, o `vercel.json` direciona todas as rotas para ele e o
+WhiteNoise serve os arquivos estáticos. Código no GitHub:
+https://github.com/jesualdocruz-rgb/meupedido
+
+⚠️ **Banco de demonstração efêmero:** online, o SQLite fica em `/tmp` e é
+recriado com os dados de exemplo (seed) a cada inicialização a frio.
+Pedidos e cadastros feitos online podem ser apagados quando a instância
+reinicia — serve para demonstrar/apresentar, não para guardar dados de
+verdade. Para produção real, use PostgreSQL (seção acima).
+
+## Próximos passos (opcionais)
+
 - Pagamento online de verdade (Pix/cartão via gateway), notificações por
   WhatsApp/e-mail e múltiplas unidades são expansões futuras.
