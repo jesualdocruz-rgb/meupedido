@@ -1,0 +1,16 @@
+{
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "framework": null,
+    "functions": {
+        "api/index.py": {
+            "includeFiles": "{meupedido/**,pedidos/**,templates/**,manage.py}",
+            "maxDuration": 60
+        }
+    },
+    "rewrites": [
+        {
+            "destination": "/api/index.py",
+            "source": "/(.*)"
+        }
+    ]
+}

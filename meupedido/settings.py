@@ -9,8 +9,16 @@ SECRET_KEY = os.environ.get(
     "SECRET_KEY",
     "django-insecure-chave-apenas-para-desenvolvimento-local-troque-em-producao",
 )
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
-ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+# Na Vercel (variável VERCEL presente) o padrão é produção: DEBUG desligado.
+NA_VERCEL = bool(os.environ.get("VERCEL"))
+DEBUG = os.environ.get("DJANGO_DEBUG", "0" if NA_VERCEL else "1") == "1"
+ALLOWED_HOSTS = os.environ.get(
+    "ALLOWED_HOSTS", "127.0.0.1,localhost,.vercel.app").split(",")
+CSRF_TRUSTED_ORIGINS = ["https://*.vercel.app"]
+if NA_VERCEL:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -24,6 +32,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # WhiteNoise serve os arquivos estáticos (CSS) em produção/Vercel.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -69,10 +79,15 @@ if os.environ.get("DB_ENGINE") == "postgresql":
         }
     }
 else:
+    # Local: db.sqlite3 na pasta do projeto. Na Vercel o projeto é somente
+    # leitura, então o SQLite vai para /tmp (banco de demonstração efêmero:
+    # pode resetar quando a instância reinicia — ver api/index.py).
+    _sqlite = os.environ.get("SQLITE_PATH") or (
+        "/tmp/meupedido.sqlite3" if NA_VERCEL else str(BASE_DIR / "db.sqlite3"))
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            "NAME": _sqlite,
         }
     }
 
@@ -90,6 +105,8 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Sem collectstatic na Vercel: o WhiteNoise encontra os estáticos nas apps.
+WHITENOISE_USE_FINDERS = True
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
