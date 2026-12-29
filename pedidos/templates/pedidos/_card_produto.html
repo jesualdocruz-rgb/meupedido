@@ -1,0 +1,11 @@
+<article class="card">
+  {% if p.imagem_url %}<img src="{{ p.imagem_url }}" alt="{{ p.nome }}">
+  {% else %}<div class="emoji">{{ p.emoji }}</div>{% endif %}
+  <h3>{{ p.nome }} {% if p.em_promocao %}<span class="selo">PROMOÇÃO</span>{% endif %}</h3>
+  <p>{{ p.descricao|truncatechars:110 }}</p>
+  <p>{% if p.em_promocao %}<span class="preco-antigo">R$ {{ p.preco }}</span>{% endif %}
+     <span class="preco">R$ {{ p.preco_atual }}</span>
+     {% if p.tipo == "pizza" %}<small>(tamanho M)</small>{% endif %}</p>
+  <a class="btn" href="{% url 'produto_detalhe' p.pk %}">
+    {% if p.tipo == "pizza" %}Montar minha pizza{% else %}Adicionar{% endif %}</a>
+</article>

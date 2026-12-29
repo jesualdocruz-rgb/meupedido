@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Meus pedidos — Meu Pedido{% endblock %}
+{% block conteudo %}
+<h1>🧾 Meus pedidos</h1>
+{% for pedido in pedidos %}
+<div class="caixa">
+  <strong>Pedido #{{ pedido.pk }}</strong> — {{ pedido.criado_em|date:"d/m/Y H:i" }}
+  <span class="status">{{ pedido.get_status_display }}</span><br>
+  {{ pedido.get_modalidade_display }} • {{ pedido.get_forma_pagamento_display }} •
+  <strong>R$ {{ pedido.total }}</strong>
+  <ul>{% for item in pedido.itens.all %}<li>{{ item.quantidade }}x {{ item.nome }}
+      {% if item.descricao_opcoes %}<small>({{ item.descricao_opcoes }})</small>{% endif %}</li>{% endfor %}</ul>
+  <a class="btn btn-pequeno" href="{% url 'pedido_detalhe' pedido.pk %}">Acompanhar pedido</a>
+</div>
+{% empty %}
+<div class="caixa" style="text-align:center"><p>Você ainda não fez pedidos.</p>
+<a class="btn" href="{% url 'cardapio' %}">Pedir agora</a></div>
+{% endfor %}
+{% endblock %}

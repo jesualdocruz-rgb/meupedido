@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Excluir — {{ titulo }}{% endblock %}
+{% block conteudo %}
+<div class="caixa estreita" style="text-align:center">
+  <h1>🗑️ Excluir registro?</h1>
+  <p>Você está prestes a excluir <strong>{{ objeto }}</strong> de {{ titulo }}.<br>
+     Esta ação não pode ser desfeita. (Dica: para tirar um produto do cardápio sem
+     excluir, edite e desmarque “Ativo”.)</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn" type="submit">Sim, excluir</button>
+    <a class="btn btn-outline" href="{% url 'admin_crud_lista' recurso %}">Cancelar</a>
+  </form>
+</div>
+{% endblock %}

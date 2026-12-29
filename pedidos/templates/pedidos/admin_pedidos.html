@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Pedidos — Painel{% endblock %}
+{% block conteudo %}
+<h1>🧾 Pedidos recebidos</h1>
+{% include "pedidos/_admin_nav.html" %}
+<form method="get" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem">
+  <select class="form-select" name="status" style="max-width:300px">
+    <option value="">Todos os status</option>
+    {% for codigo, rotulo in status_opcoes %}
+      <option value="{{ codigo }}" {% if status == codigo %}selected{% endif %}>{{ rotulo }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit">Filtrar</button>
+</form>
+<div class="tabela-rolavel"><table>
+  <tr><th>#</th><th>Cliente</th><th>Data</th><th>Itens</th><th>Modalidade</th><th>Status</th><th>Total</th><th></th></tr>
+  {% for p in pedidos %}
+  <tr><td>{{ p.pk }}</td><td>{{ p.cliente.first_name|default:p.cliente.username }}</td>
+    <td>{{ p.criado_em|date:"d/m/Y H:i" }}</td>
+    <td>{% for i in p.itens.all %}{{ i.quantidade }}x {{ i.nome }}<br>{% endfor %}</td>
+    <td>{{ p.get_modalidade_display }}</td><td class="status">{{ p.get_status_display }}</td>
+    <td>R$ {{ p.total }}</td>
+    <td><a class="btn btn-pequeno" href="{% url 'admin_pedido_detalhe' p.pk %}">Gerenciar</a></td></tr>
+  {% empty %}<tr><td colspan="8">Nenhum pedido encontrado.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

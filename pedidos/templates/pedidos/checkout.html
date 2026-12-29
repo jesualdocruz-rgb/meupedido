@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block titulo %}Finalizar pedido — Meu Pedido{% endblock %}
+{% block conteudo %}
+<h1>✅ Finalizar pedido</h1>
+<div class="caixa">
+  <h2>Resumo</h2>
+  {% for linha in linhas %}
+    <div class="total-linha"><span>{{ linha.quantidade }}x {{ linha.produto.nome }}
+      {% if linha.opcoes %}<small>({{ linha.opcoes }})</small>{% endif %}</span>
+      <span>R$ {{ linha.total }}</span></div>
+  {% endfor %}
+  <div class="total-linha"><span>Subtotal</span><span>R$ {{ subtotal }}</span></div>
+  <div class="total-linha"><span>Desconto{% if cupom %} ({{ cupom.codigo }}){% endif %}</span>
+    <span>- R$ {{ desconto }}</span></div>
+  <div class="total-linha"><span>Taxa de entrega</span><span id="taxa-visual">R$ {{ taxa_entrega }}</span></div>
+  <div class="total-linha total-final"><span>Total</span><span id="total-visual">R$ {{ total }}</span></div>
+</div>
+
+<form method="post" class="caixa" id="form-checkout">
+  {% csrf_token %}
+  <h2>Como você quer receber?</h2>
+  <div class="opcoes">
+    <label><input type="radio" name="modalidade" value="entrega" checked> 🛵 Entrega no meu endereço</label>
+    <label><input type="radio" name="modalidade" value="retirada"> 🏪 Retirada no estabelecimento (sem taxa)</label>
+  </div>
+  <div id="bloco-endereco">
+    <label for="endereco">Endereço de entrega</label>
+    <textarea class="form-control" id="endereco" name="endereco" rows="2"
+      placeholder="Rua, número, bairro, cidade, referência">{{ perfil.endereco_completo }}</textarea>
+  </div>
+  <label for="telefone">Telefone/WhatsApp</label>
+  <input class="form-control" id="telefone" name="telefone" value="{{ perfil.telefone }}">
+
+  <h2>Forma de pagamento</h2>
+  <div class="opcoes">
+    <label><input type="radio" name="forma_pagamento" value="pix" checked> 💠 Pix</label>
+    <label><input type="radio" name="forma_pagamento" value="cartao"> 💳 Cartão (na entrega/retirada)</label>
+    <label><input type="radio" name="forma_pagamento" value="dinheiro"> 💵 Dinheiro</label>
+  </div>
+  <div id="bloco-troco" style="display:none">
+    <label for="troco">Troco para quanto? (opcional)</label>
+    <input class="form-control" id="troco" name="troco_para" inputmode="decimal" placeholder="Ex.: 100,00">
+  </div>
+  <label for="obs">Observação do pedido (opcional)</label>
+  <textarea class="form-control" id="obs" name="observacao" rows="2"></textarea>
+  <button class="btn btn-verde" type="submit" style="width:100%">Confirmar pedido</button>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+const subtotal = parseFloat("{{ subtotal }}".replace(",", "."));
+const desconto = parseFloat("{{ desconto }}".replace(",", "."));
+const taxa = parseFloat("{{ taxa_entrega }}".replace(",", "."));
+function atualizar() {
+  const entrega = document.querySelector('input[name="modalidade"]:checked').value === "entrega";
+  document.getElementById("bloco-endereco").style.display = entrega ? "" : "none";
+  document.getElementById("taxa-visual").textContent =
+    "R$ " + (entrega ? taxa : 0).toFixed(2).replace(".", ",");
+  document.getElementById("total-visual").textContent =
+    "R$ " + (subtotal - desconto + (entrega ? taxa : 0)).toFixed(2).replace(".", ",");
+  const dinheiro = document.querySelector('input[name="forma_pagamento"]:checked').value === "dinheiro";
+  document.getElementById("bloco-troco").style.display = dinheiro ? "" : "none";
+}
+document.getElementById("form-checkout").addEventListener("change", atualizar);
+atualizar();
+</script>
+{% endblock %}

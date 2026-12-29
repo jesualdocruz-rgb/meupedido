@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }} — Painel{% endblock %}
+{% block conteudo %}
+<h1>{{ titulo }}</h1>
+{% include "pedidos/_admin_nav.html" %}
+<p><a class="btn btn-verde" href="{% url 'admin_crud_novo' recurso %}">➕ Novo registro</a></p>
+<div class="tabela-rolavel"><table>
+  <tr><th>Registro</th><th>Detalhes</th><th>Ativo</th><th>Ações</th></tr>
+  {% for obj in objetos %}
+  <tr>
+    <td><strong>{% if obj.emoji %}{{ obj.emoji }} {% endif %}{% if obj.nome %}{{ obj.nome }}{% else %}{{ obj.codigo }}{% endif %}</strong></td>
+    <td>
+      {% if recurso == "produtos" %}{{ obj.get_tipo_display }} • R$ {{ obj.preco }}
+        {% if obj.em_promocao %}• <span class="selo">Promo R$ {{ obj.preco_promocional }}</span>{% endif %}
+        {% if obj.destaque %}• ⭐ destaque{% endif %}
+      {% elif recurso == "cupons" %}{{ obj.percentual }}% de desconto
+        {% if obj.valido_ate %}• válido até {{ obj.valido_ate|date:"d/m/Y" }}{% endif %}
+      {% else %}R$ {{ obj.preco }}{% endif %}
+    </td>
+    <td>{% if obj.ativo %}✅ Sim{% else %}❌ Não{% endif %}</td>
+    <td>
+      <a class="btn btn-pequeno" href="{% url 'admin_crud_editar' recurso obj.pk %}">Editar</a>
+      <a class="btn btn-pequeno btn-outline" href="{% url 'admin_crud_excluir' recurso obj.pk %}">Excluir</a>
+    </td>
+  </tr>
+  {% empty %}<tr><td colspan="4">Nenhum registro. Clique em “Novo registro”.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

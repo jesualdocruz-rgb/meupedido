@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Relatórios de vendas — Painel{% endblock %}
+{% block conteudo %}
+<h1>📈 Relatórios de vendas</h1>
+{% include "pedidos/_admin_nav.html" %}
+<div class="indicadores">
+  <div class="indicador"><div>Hoje</div><div class="valor">R$ {{ hoje.valor|default:"0,00" }}</div>
+    <small>{{ hoje.qtd }} pedido(s)</small></div>
+  <div class="indicador"><div>Últimos 7 dias (semanal)</div><div class="valor">R$ {{ semana.valor|default:"0,00" }}</div>
+    <small>{{ semana.qtd }} pedido(s) • ticket médio R$ {{ semana.ticket|floatformat:2|default:"0,00" }}</small></div>
+  <div class="indicador"><div>Últimos 30 dias (mensal)</div><div class="valor">R$ {{ mes.valor|default:"0,00" }}</div>
+    <small>{{ mes.qtd }} pedido(s) • ticket médio R$ {{ mes.ticket|floatformat:2|default:"0,00" }}</small></div>
+</div>
+<div class="caixa">
+  <h2>Faturamento diário — últimos 14 dias</h2>
+  <div class="tabela-rolavel"><table>
+    <tr><th>Dia</th><th>Pedidos</th><th>Faturamento</th><th style="width:40%">Gráfico</th></tr>
+    {% for d in dias %}
+    <tr><td>{{ d.dia|date:"d/m/Y" }}</td><td>{{ d.qtd }}</td><td>R$ {{ d.total }}</td>
+      <td><div class="barra-fundo"><div class="barra" style="width:{{ d.percentual }}%"></div></div></td></tr>
+    {% endfor %}
+  </table></div>
+  <p><small>Pedidos cancelados não entram no faturamento.</small></p>
+</div>
+{% endblock %}

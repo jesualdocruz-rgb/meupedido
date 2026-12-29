@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }} — Painel{% endblock %}
+{% block conteudo %}
+<h1>{% if objeto %}Editar{% else %}Novo{% endif %} — {{ titulo }}</h1>
+{% include "pedidos/_admin_nav.html" %}
+<form method="post" class="caixa estreita">
+  {% csrf_token %}
+  {% for campo in form %}
+    <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {{ campo }}
+    {% for erro in campo.errors %}<div class="alerta alerta-error">{{ erro }}</div>{% endfor %}
+    {% if campo.help_text %}<small>{{ campo.help_text }}</small><br>{% endif %}
+  {% endfor %}
+  <button class="btn btn-verde" type="submit" style="width:100%">Salvar</button>
+  <p style="text-align:center"><a href="{% url 'admin_crud_lista' recurso %}">← Voltar para a lista</a></p>
+</form>
+{% endblock %}

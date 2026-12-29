@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Cliente {{ cliente.username }} — Painel{% endblock %}
+{% block conteudo %}
+<h1>👤 {{ cliente.first_name|default:cliente.username }}</h1>
+{% include "pedidos/_admin_nav.html" %}
+<div class="caixa">
+  <p><strong>Usuário:</strong> {{ cliente.username }} • <strong>E-mail:</strong> {{ cliente.email }}
+     {% if perfil %}<br><strong>Telefone:</strong> {{ perfil.telefone|default:"—" }}
+     <br><strong>Endereço:</strong> {{ perfil.endereco_completo|default:"Não cadastrado" }}{% endif %}</p>
+</div>
+<h2>Pedidos deste cliente</h2>
+<div class="tabela-rolavel"><table>
+  <tr><th>#</th><th>Data</th><th>Status</th><th>Total</th><th></th></tr>
+  {% for p in pedidos %}
+  <tr><td>{{ p.pk }}</td><td>{{ p.criado_em|date:"d/m/Y H:i" }}</td>
+    <td class="status">{{ p.get_status_display }}</td><td>R$ {{ p.total }}</td>
+    <td><a class="btn btn-pequeno" href="{% url 'admin_pedido_detalhe' p.pk %}">Detalhes</a></td></tr>
+  {% empty %}<tr><td colspan="5">Nenhum pedido.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

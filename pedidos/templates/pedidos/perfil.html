@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Meu perfil — Meu Pedido{% endblock %}
+{% block conteudo %}
+<div class="caixa estreita">
+  <h1>👤 Meu perfil</h1>
+  <p><strong>{{ user.first_name|default:user.username }}</strong> ({{ user.username }})<br>{{ user.email }}</p>
+  <h2>Telefone e endereço de entrega</h2>
+  <form method="post">
+    {% csrf_token %}
+    {% for campo in form %}
+      <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+      {{ campo }}
+      {% for erro in campo.errors %}<div class="alerta alerta-error">{{ erro }}</div>{% endfor %}
+    {% endfor %}
+    <button class="btn" type="submit" style="width:100%">Salvar perfil</button>
+  </form>
+</div>
+{% endblock %}

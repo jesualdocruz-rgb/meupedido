@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="hero">
+  <div style="font-size:3.5rem">🍕</div>
+  <h1>Pizzaria Meu Pedido</h1>
+  <p>Pizzas artesanais, borda recheada e entrega rápida. Monte a sua do seu jeito!</p>
+  <p><span class="selo">Cupom BEMVINDO10 = 10% OFF</span></p>
+  <a class="btn btn-claro" href="{% url 'cardapio' %}">Ver o cardápio</a>
+</section>
+
+{% if promocoes %}
+<h2>🔥 Promoções</h2>
+<div class="grade">
+  {% for p in promocoes %}{% include "pedidos/_card_produto.html" %}{% endfor %}
+</div>
+{% endif %}
+
+<h2 style="margin-top:2rem">⭐ Destaques da casa</h2>
+<div class="grade">
+  {% for p in destaques %}{% include "pedidos/_card_produto.html" %}
+  {% empty %}<p>Em breve, novidades no cardápio.</p>{% endfor %}
+</div>
+
+<div class="caixa" style="margin-top:2rem">
+  <h2>Como funciona</h2>
+  <ol>
+    <li>Faça seu cadastro ou login;</li>
+    <li>Escolha pizzas, bebidas e acompanhamentos no cardápio;</li>
+    <li>Confira o carrinho, aplique um cupom e finalize;</li>
+    <li>Acompanhe o status: recebido → preparação → pronto → entrega.</li>
+  </ol>
+</div>
+{% endblock %}

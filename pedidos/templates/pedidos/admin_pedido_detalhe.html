@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Pedido #{{ pedido.pk }} — Painel{% endblock %}
+{% block conteudo %}
+<h1>Pedido #{{ pedido.pk }}</h1>
+{% include "pedidos/_admin_nav.html" %}
+<div class="caixa">
+  <p><strong>Cliente:</strong> {{ pedido.cliente.first_name|default:pedido.cliente.username }}
+     ({{ pedido.cliente.username }}) {% if pedido.telefone %}• 📞 {{ pedido.telefone }}{% endif %}<br>
+     <strong>Data:</strong> {{ pedido.criado_em|date:"d/m/Y H:i" }} •
+     <strong>Modalidade:</strong> {{ pedido.get_modalidade_display }}
+     {% if pedido.endereco_entrega %}<br><strong>Endereço:</strong> {{ pedido.endereco_entrega }}{% endif %}
+     <br><strong>Pagamento:</strong> {{ pedido.get_forma_pagamento_display }}
+     {% if pedido.troco_para %}(troco para R$ {{ pedido.troco_para }}){% endif %}
+     {% if pedido.observacao %}<br><strong>Observação:</strong> {{ pedido.observacao }}{% endif %}</p>
+  <h2>Itens</h2>
+  {% for item in pedido.itens.all %}
+    <div class="total-linha"><span>{{ item.quantidade }}x {{ item.nome }}
+      {% if item.descricao_opcoes %}<br><small>{{ item.descricao_opcoes }}</small>{% endif %}</span>
+      <span>R$ {{ item.subtotal }}</span></div>
+  {% endfor %}
+  <div class="total-linha"><span>Subtotal</span><span>R$ {{ pedido.subtotal }}</span></div>
+  <div class="total-linha"><span>Desconto</span><span>- R$ {{ pedido.desconto }}</span></div>
+  <div class="total-linha"><span>Taxa de entrega</span><span>R$ {{ pedido.taxa_entrega }}</span></div>
+  <div class="total-linha total-final"><span>Total</span><span>R$ {{ pedido.total }}</span></div>
+</div>
+<form method="post" class="caixa">
+  {% csrf_token %}
+  <h2>Atualizar status</h2>
+  <label for="status">Status do pedido</label>
+  <select class="form-select" id="status" name="status">
+    {% for codigo, rotulo in status_opcoes %}
+      <option value="{{ codigo }}" {% if pedido.status == codigo %}selected{% endif %}>{{ rotulo }}</option>
+    {% endfor %}
+  </select>
+  <label for="entregador">Entregador (opcional)</label>
+  <input class="form-control" id="entregador" name="entregador" value="{{ pedido.entregador }}">
+  <button class="btn btn-verde" type="submit">Salvar</button>
+  <a class="btn btn-outline" href="{% url 'admin_pedidos' %}">Voltar</a>
+</form>
+{% endblock %}
