@@ -1,0 +1,38 @@
+{% extends "pedidos/_impressao_base.html" %}
+{% block titulo %}Conta da Mesa {{ conta.mesa.numero }} — Meu Pedido{% endblock %}
+{% block bobina %}
+<div class="centro">
+  <div class="grande">🍕 MEU PEDIDO</div>
+  <div>Pizzaria — conta do cliente</div>
+  <div class="grande">MESA {{ conta.mesa.numero }}</div>
+  {% if conta.status == "fechada" %}<div><strong>CONTA PAGA</strong></div>{% endif %}
+</div>
+<hr>
+<div class="linha"><span>Conta:</span><strong>#{{ conta.pk }}</strong></div>
+{% if conta.cliente_nome %}<div class="linha"><span>Cliente:</span><strong>{{ conta.cliente_nome }}</strong></div>{% endif %}
+<div class="linha"><span>Pessoas:</span><strong>{{ conta.numero_pessoas }}</strong></div>
+{% if conta.garcom %}<div class="linha"><span>Garçom:</span><strong>{{ conta.garcom.first_name|default:conta.garcom.username }}</strong></div>{% endif %}
+<div class="linha"><span>Abertura:</span><strong>{{ conta.aberta_em|date:"d/m/Y H:i" }}</strong></div>
+{% if conta.fechada_em %}<div class="linha"><span>Fechamento:</span><strong>{{ conta.fechada_em|date:"d/m/Y H:i" }}</strong></div>{% endif %}
+<hr>
+{% for item in itens %}
+  <div class="linha"><span>{{ item.quantidade }}x {{ item.nome }}{% if item.tamanho %} ({{ item.tamanho }}){% endif %}</span>
+    <strong>R$ {{ item.subtotal }}</strong></div>
+  {% if item.borda %}<div>&nbsp;&nbsp;Borda: {{ item.borda }}</div>{% endif %}
+  {% if item.adicionais %}<div>&nbsp;&nbsp;Adicionais: {{ item.adicionais }}</div>{% endif %}
+{% empty %}
+  <div class="centro">Sem consumo.</div>
+{% endfor %}
+<hr>
+<div class="linha"><span>Subtotal</span><span>R$ {{ subtotal }}</span></div>
+{% if taxa %}<div class="linha"><span>Taxa de serviço ({{ conta.taxa_servico_percentual }}%)</span><span>R$ {{ taxa }}</span></div>{% endif %}
+{% if desconto %}<div class="linha"><span>Desconto</span><span>- R$ {{ desconto }}</span></div>{% endif %}
+<div class="linha total"><span>TOTAL</span><span>R$ {{ total }}</span></div>
+{% if conta.status == "fechada" %}
+  <div class="linha"><span>Pagamento</span><strong>{{ conta.get_forma_pagamento_display }}</strong></div>
+  {% if conta.valor_recebido %}<div class="linha"><span>Valor recebido</span><span>R$ {{ conta.valor_recebido }}</span></div>{% endif %}
+  {% if conta.troco %}<div class="linha"><span>Troco</span><span>R$ {{ conta.troco }}</span></div>{% endif %}
+{% endif %}
+<hr>
+<div class="centro">Obrigado pela preferência!<br>Volte sempre 🍕</div>
+{% endblock %}

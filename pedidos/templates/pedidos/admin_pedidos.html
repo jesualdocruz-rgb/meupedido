@@ -13,14 +13,16 @@
   <button class="btn" type="submit">Filtrar</button>
 </form>
 <div class="tabela-rolavel"><table>
-  <tr><th>#</th><th>Cliente</th><th>Data</th><th>Itens</th><th>Modalidade</th><th>Status</th><th>Total</th><th></th></tr>
+  <tr><th>#</th><th>Cliente</th><th>Data</th><th>Itens</th><th>Origem</th><th>Status</th><th>Total</th><th></th></tr>
   {% for p in pedidos %}
-  <tr><td>{{ p.pk }}</td><td>{{ p.cliente.first_name|default:p.cliente.username }}</td>
+  <tr><td>{{ p.pk }}</td><td>{{ p.nome_cliente }}
+      {% if p.garcom %}<br><small>garçom {{ p.garcom.first_name|default:p.garcom.username }}</small>{% endif %}</td>
     <td>{{ p.criado_em|date:"d/m/Y H:i" }}</td>
     <td>{% for i in p.itens.all %}{{ i.quantidade }}x {{ i.nome }}<br>{% endfor %}</td>
-    <td>{{ p.get_modalidade_display }}</td><td class="status">{{ p.get_status_display }}</td>
+    <td>{{ p.rotulo_origem }}</td><td class="status">{{ p.status_rotulo }}</td>
     <td>R$ {{ p.total }}</td>
-    <td><a class="btn btn-pequeno" href="{% url 'admin_pedido_detalhe' p.pk %}">Gerenciar</a></td></tr>
+    <td style="white-space:nowrap"><a class="btn btn-pequeno" href="{% url 'admin_pedido_detalhe' p.pk %}">Gerenciar</a>
+      <a class="btn btn-pequeno btn-outline" target="_blank" href="{% url 'imprimir_comanda' p.pk %}">🖨️</a></td></tr>
   {% empty %}<tr><td colspan="8">Nenhum pedido encontrado.</td></tr>{% endfor %}
 </table></div>
 {% endblock %}

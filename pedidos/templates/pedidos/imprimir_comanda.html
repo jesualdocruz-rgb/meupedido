@@ -1,0 +1,30 @@
+{% extends "pedidos/_impressao_base.html" %}
+{% block titulo %}Comanda do pedido #{{ pedido.pk }} — Cozinha{% endblock %}
+{% block bobina %}
+<div class="centro">
+  <div class="grande">🍕 MEU PEDIDO</div>
+  <div>COMANDA DA COZINHA</div>
+  <div class="grande">PEDIDO #{{ pedido.pk }}</div>
+  <div class="grande">{{ pedido.rotulo_origem|upper }}</div>
+</div>
+<hr>
+<div class="linha"><span>Data/hora:</span><strong>{{ pedido.criado_em|date:"d/m/Y H:i" }}</strong></div>
+{% if pedido.eh_salao %}
+  {% if pedido.conta.cliente_nome %}<div class="linha"><span>Cliente:</span><strong>{{ pedido.conta.cliente_nome }}</strong></div>{% endif %}
+  {% if pedido.garcom %}<div class="linha"><span>Garçom:</span><strong>{{ pedido.garcom.first_name|default:pedido.garcom.username }}</strong></div>{% endif %}
+{% else %}
+  <div class="linha"><span>Cliente:</span><strong>{{ pedido.nome_cliente }}</strong></div>
+  {% if pedido.telefone %}<div class="linha"><span>Telefone:</span><strong>{{ pedido.telefone }}</strong></div>{% endif %}
+  {% if pedido.endereco_entrega %}<div>Endereço: <strong>{{ pedido.endereco_entrega }}</strong></div>{% endif %}
+{% endif %}
+<hr>
+{% for item in pedido.itens.all %}
+  <div class="item">{{ item.quantidade }}x {{ item.nome|upper }}{% if item.tamanho %} ({{ item.tamanho }}){% endif %}</div>
+  {% if item.borda %}<div>&nbsp;&nbsp;Borda: {{ item.borda }}</div>{% endif %}
+  {% if item.adicionais %}<div>&nbsp;&nbsp;Adicionais: {{ item.adicionais }}</div>{% endif %}
+  {% if item.observacao %}<div class="obs">⚠️ OBS: {{ item.observacao }}</div>{% endif %}
+{% endfor %}
+{% if pedido.observacao %}<hr><div class="obs">⚠️ OBS DO PEDIDO: {{ pedido.observacao }}</div>{% endif %}
+<hr>
+<div class="centro">Status: {{ pedido.status_rotulo }}</div>
+{% endblock %}

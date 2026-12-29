@@ -1,6 +1,7 @@
 from django.contrib import admin
 
-from .models import Adicional, Borda, Categoria, Cupom, ItemPedido, Pedido, PerfilCliente, Produto
+from .models import (Adicional, Borda, Categoria, ContaMesa, Cupom, ItemPedido, Mesa,
+                     Pedido, PerfilCliente, PerfilFuncionario, Produto)
 
 
 @admin.register(Categoria)
@@ -43,6 +44,26 @@ class ItemInline(admin.TabularInline):
 
 @admin.register(Pedido)
 class PedidoAdmin(admin.ModelAdmin):
-    list_display = ["id", "cliente", "status", "modalidade", "total", "criado_em"]
-    list_filter = ["status", "modalidade", "forma_pagamento"]
+    list_display = ["id", "cliente", "origem", "conta", "garcom", "status", "total", "criado_em"]
+    list_filter = ["status", "origem", "modalidade", "forma_pagamento"]
     inlines = [ItemInline]
+
+
+@admin.register(Mesa)
+class MesaAdmin(admin.ModelAdmin):
+    list_display = ["numero", "capacidade", "ativa"]
+    list_filter = ["ativa"]
+
+
+@admin.register(ContaMesa)
+class ContaMesaAdmin(admin.ModelAdmin):
+    list_display = ["id", "mesa", "cliente_nome", "garcom", "status",
+                    "aberta_em", "fechada_em", "total"]
+    list_filter = ["status", "forma_pagamento"]
+    search_fields = ["cliente_nome"]
+
+
+@admin.register(PerfilFuncionario)
+class PerfilFuncionarioAdmin(admin.ModelAdmin):
+    list_display = ["usuario", "cargo", "telefone"]
+    list_filter = ["cargo"]

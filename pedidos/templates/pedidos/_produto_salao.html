@@ -1,0 +1,40 @@
+{# Card de produto para o garçom lançar na mesa (formulário próprio). #}
+<article class="card">
+  <div class="emoji">{{ p.emoji }}</div>
+  <h3>{{ p.nome }}</h3>
+  <p>{{ p.descricao|truncatechars:90 }}</p>
+  <p><span class="preco">R$ {{ p.preco_atual }}</span>{% if p.tipo == "pizza" %} <small>(M)</small>{% endif %}</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="acao" value="adicionar">
+    <input type="hidden" name="produto" value="{{ p.pk }}">
+    {% if p.tipo == "pizza" %}
+    <label>Tamanho
+      <select class="form-select" name="tamanho">
+        {% for codigo, rotulo in tamanhos %}
+        <option value="{{ codigo }}" {% if codigo == "M" %}selected{% endif %}>{{ rotulo }}</option>
+        {% endfor %}
+      </select></label>
+    <label>Borda recheada
+      <select class="form-select" name="borda">
+        <option value="">Sem borda</option>
+        {% for borda in bordas %}<option value="{{ borda.pk }}">{{ borda.nome }} (+R$ {{ borda.preco }})</option>{% endfor %}
+      </select></label>
+    <details>
+      <summary>Ingredientes adicionais</summary>
+      <div class="opcoes">
+        {% for adicional in adicionais %}
+        <label><input type="checkbox" name="adicionais" value="{{ adicional.pk }}">
+          {{ adicional.nome }} (+R$ {{ adicional.preco }})</label>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+    <label>Quantidade
+      <input class="form-control" type="number" name="quantidade" value="1" min="1" max="99"></label>
+    <label>Observação
+      <input class="form-control" type="text" name="observacao" maxlength="200"
+             placeholder="Ex.: sem cebola"></label>
+    <button class="btn" type="submit" style="width:100%">➕ Adicionar ao pedido</button>
+  </form>
+</article>

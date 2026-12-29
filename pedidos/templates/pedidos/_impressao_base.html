@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Impressão — Meu Pedido{% endblock %}</title>
+<style>
+  /* Layout de bobina térmica 80mm (também imprime em folha comum). */
+  body { font-family: "Courier New", monospace; background:#eee; margin:0; padding:16px; }
+  .bobina { width:80mm; max-width:100%; margin:0 auto; background:#fff; color:#000;
+            padding:4mm; font-size:14px; line-height:1.45; }
+  .centro { text-align:center; }
+  .grande { font-size:22px; font-weight:bold; }
+  .item { font-size:17px; font-weight:bold; margin-top:8px; }
+  .obs { font-size:16px; font-weight:bold; border:2px solid #000; padding:4px; margin:4px 0; }
+  .linha { display:flex; justify-content:space-between; gap:8px; }
+  .total { font-size:19px; font-weight:bold; border-top:2px dashed #000; padding-top:6px; margin-top:8px; }
+  hr { border:0; border-top:2px dashed #000; margin:10px 0; }
+  .acoes { text-align:center; margin:16px 0; font-family:system-ui,sans-serif; }
+  .acoes button, .acoes a { font-size:16px; padding:10px 18px; margin:0 4px; cursor:pointer;
+    border-radius:8px; border:0; background:#c62828; color:#fff; text-decoration:none; }
+  @page { size: 80mm auto; margin: 2mm; }
+  @media print {
+    body { background:#fff; padding:0; }
+    .bobina { width:auto; padding:0; }
+    .acoes { display:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="acoes">
+  <button onclick="window.print()">🖨️ Imprimir</button>
+  <a href="javascript:history.back()">Voltar</a>
+</div>
+<div class="bobina">
+{% block bobina %}{% endblock %}
+</div>
+<script>window.addEventListener("load", () => setTimeout(() => window.print(), 300));</script>
+</body>
+</html>

@@ -87,8 +87,16 @@ python manage.py seed
 ```
 
 Cria pizzas, bebidas, acompanhamentos, bordas, adicionais, cupons
-(`BEMVINDO10`, `PIZZA20`), os usuários de demonstração e pedidos de exemplo.
+(`BEMVINDO10`, `PIZZA20`), as **12 mesas do salão**, os usuários de
+demonstração (admin, garçom, cozinha, caixa e cliente), pedidos de exemplo
+e mesas de exemplo (mesa 3 ocupada e mesa 7 aguardando conta).
 Pode rodar de novo sem duplicar.
+
+> **Atualizando uma cópia antiga?** Não apague o `db.sqlite3`. Substitua os
+> arquivos do projeto e rode `python manage.py migrate` e depois
+> `python manage.py seed`: as tabelas de mesas/contas/funcionários são
+> criadas **sem apagar seus pedidos**, e os logins `garcom` e `caixa`
+> passam a existir.
 
 ## 10. (Opcional) Criar seu próprio usuário administrador
 
@@ -122,7 +130,10 @@ Abra **http://127.0.0.1:8000/** e teste:
 | http://127.0.0.1:8000/                | Página inicial                   |
 | http://127.0.0.1:8000/cardapio/       | Cardápio digital                 |
 | http://127.0.0.1:8000/entrar/         | Login                            |
-| http://127.0.0.1:8000/painel/         | Painel administrativo (admin)    |
+| http://127.0.0.1:8000/painel/         | Painel administrativo (admin/caixa) |
+| http://127.0.0.1:8000/painel/funcionarios/ | Cadastro de funcionários (admin) |
+| http://127.0.0.1:8000/painel/mesas/   | Mesas e contas do salão          |
+| http://127.0.0.1:8000/salao/          | Salão: mapa de mesas (garçom)    |
 | http://127.0.0.1:8000/cozinha/        | Área da cozinha                  |
 | http://127.0.0.1:8000/admin-django/   | Django Admin (técnico)           |
 
@@ -130,9 +141,17 @@ Abra **http://127.0.0.1:8000/** e teste:
 
 | Usuário   | Senha        | Acesso                        |
 |-----------|--------------|-------------------------------|
-| `admin`   | `admin123`   | Painel administrativo         |
-| `cozinha` | `cozinha123` | Cozinha/atendimento           |
-| `cliente` | `cliente123` | Cliente (com pedidos exemplo) |
+| `admin`   | `admin123`   | Painel administrativo completo |
+| `garcom`  | `garcom123`  | Salão: mesas e pedidos         |
+| `cozinha` | `cozinha123` | Cozinha/atendimento            |
+| `caixa`   | `caixa123`   | Painel + salão                 |
+| `cliente` | `cliente123` | Cliente (com pedidos exemplo)  |
+
+Cada funcionário entra direto na área do cargo dele. Para testar o salão:
+entre como `garcom`, abra uma mesa livre, lance um pedido, veja ele cair na
+cozinha como “Salão · Mesa X”, imprima a comanda e a conta e feche a mesa
+com o pagamento. A impressão abre a janela do navegador em formato de
+bobina 80mm — escolha sua impressora térmica ou uma comum.
 
 ## 13. Parar o servidor
 
@@ -173,4 +192,5 @@ python manage.py test
 ```
 
 Roda a suíte de testes do projeto (cardápio, carrinho, cupom, checkout,
-permissões, cozinha e painel administrativo).
+permissões, cozinha, painel, garçom/mesas, funcionários, impressão e
+relatórios).

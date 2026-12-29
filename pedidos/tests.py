@@ -173,3 +173,207 @@ class CozinhaEAdminTest(BaseTest):
             "preco": "42.00", "ativo": "on", "emoji": "🍕",
         })
         self.assertTrue(Produto.objects.filter(nome="Pizza Nova").exists())
+
+
+class SalaoMesasTest(BaseTest):
+    """Garçom, mesas, conta, impressão e funcionários."""
+
+    def setUp(self):
+        super().setUp()
+        from .models import ContaMesa, Mesa, PerfilFuncionario
+        self.ContaMesa = ContaMesa
+        grupo_garcom = Group.objects.create(name="Garçom")
+        grupo_caixa = Group.objects.create(name="Caixa")
+        Group.objects.create(name="Administrador")
+        self.garcom = User.objects.create_user(
+            "garcom", password="senha-teste-123", first_name="Carlos Garçom")
+        self.garcom.groups.add(grupo_garcom)
+        PerfilFuncionario.objects.create(usuario=self.garcom, cargo="garcom")
+        self.caixa = User.objects.create_user(
+            "caixa", password="senha-teste-123", first_name="Paula Caixa")
+        self.caixa.groups.add(grupo_caixa)
+        PerfilFuncionario.objects.create(usuario=self.caixa, cargo="caixa")
+        self.mesas = [Mesa.objects.create(numero=n) for n in range(1, 13)]
+
+    def _abrir_mesa(self, numero=1):
+        self.client.force_login(self.garcom)
+        resposta = self.client.post(reverse("mesa_detalhe", args=[self.mesas[numero - 1].pk]),
+                                    {"cliente_nome": "Família Teste", "numero_pessoas": 4,
+                                     "garcom": self.garcom.pk})
+        conta = self.ContaMesa.objects.get(mesa__numero=numero, status="aberta")
+        self.assertRedirects(resposta, reverse("conta_detalhe", args=[conta.pk]))
+        return conta
+
+    def _lancar_pizza(self, conta):
+        # Pizza G: 40*1.40=56 + borda 8 + adicional 5 = 69,00
+        self.client.post(reverse("conta_lancar", args=[conta.pk]), {
+            "acao": "adicionar", "produto": self.pizza.pk, "quantidade": 1,
+            "tamanho": "G", "borda": self.borda.pk,
+            "adicionais": [self.adicional.pk], "observacao": "sem cebola"})
+        return self.client.post(reverse("conta_lancar", args=[conta.pk]),
+                                {"acao": "enviar", "observacao_pedido": "aniversário"})
+
+    def test_garcom_abre_mesa_lanca_pedido_e_cozinha_ve(self):
+        conta = self._abrir_mesa()
+        resposta = self._lancar_pizza(conta)
+        pedido = Pedido.objects.get(conta=conta)
+        self.assertRedirects(resposta, reverse("conta_detalhe", args=[conta.pk])
+                             + f"?imprimir={pedido.pk}")
+        self.assertEqual(pedido.origem, "salao")
+        self.assertEqual(pedido.rotulo_origem, "Salão · Mesa 1")
+        self.assertEqual(pedido.garcom, self.garcom)
+        self.assertIsNone(pedido.cliente)
+        self.assertEqual(pedido.total, Decimal("69.00"))
+        self.assertEqual(conta.subtotal, Decimal("69.00"))
+        # Cozinha vê o pedido identificado com a mesa e o garçom.
+        self.client.force_login(self.cozinha)
+        resposta = self.client.get(reverse("cozinha"))
+        self.assertContains(resposta, "Salão · Mesa 1")
+        self.assertContains(resposta, "Carlos Garçom")
+        # Fluxo do salão: recebido -> preparação -> pronto -> entregue (servido).
+        for esperado in ["em_preparacao", "pronto", "entregue"]:
+            self.client.post(reverse("cozinha_avancar", args=[pedido.pk]))
+            pedido.refresh_from_db()
+            self.assertEqual(pedido.status, esperado)
+        self.assertEqual(pedido.status_rotulo, "Servido na mesa (Concluído)")
+
+    def test_fechar_mesa_com_taxa_desconto_e_troco(self):
+        conta = self._abrir_mesa()
+        self._lancar_pizza(conta)  # subtotal 69,00
+        self.client.post(reverse("conta_solicitar", args=[conta.pk]))
+        conta.refresh_from_db()
+        self.assertEqual(conta.status, "aguardando_conta")
+        # Dinheiro insuficiente não fecha.
+        resposta = self.client.post(reverse("conta_fechar", args=[conta.pk]), {
+            "incluir_taxa": "on", "desconto": "0", "forma_pagamento": "dinheiro",
+            "valor_recebido": "50"})
+        self.assertEqual(resposta.status_code, 200)
+        conta.refresh_from_db()
+        self.assertTrue(conta.esta_aberta)
+        # 69 + 10% (6,90) - desconto 5,90 = 70,00; pagou 100 -> troco 30.
+        self.client.post(reverse("conta_fechar", args=[conta.pk]), {
+            "incluir_taxa": "on", "desconto": "5.90", "forma_pagamento": "dinheiro",
+            "valor_recebido": "100"})
+        conta.refresh_from_db()
+        self.assertEqual(conta.status, "fechada")
+        self.assertEqual(conta.total, Decimal("70.00"))
+        self.assertEqual(conta.troco, Decimal("30.00"))
+        self.assertIsNotNone(conta.fechada_em)
+        # Mesa liberada: abrir de novo cria outra conta.
+        self.assertIsNone(self.mesas[0].conta_aberta)
+
+    def test_fechar_sem_taxa_e_desconto_limitado_ao_subtotal(self):
+        conta = self._abrir_mesa(2)
+        self._lancar_pizza(conta)
+        subtotal, taxa, desconto, total = conta.calcular(incluir_taxa=False,
+                                                         desconto=Decimal("999"))
+        self.assertEqual((subtotal, taxa, desconto, total),
+                         (Decimal("69.00"), Decimal("0.00"),
+                          Decimal("69.00"), Decimal("0.00")))
+
+    def test_permissoes_do_salao_e_painel(self):
+        for usuario, salao, painel, funcs in [
+                (self.cliente, 302, 302, 302),
+                (self.garcom, 200, 302, 302),
+                (self.cozinha, 302, 302, 302),
+                (self.caixa, 200, 200, 302),
+                (self.admin, 200, 200, 200)]:
+            self.client.force_login(usuario)
+            self.assertEqual(self.client.get(reverse("salao_mesas")).status_code, salao,
+                             usuario.username)
+            self.assertEqual(self.client.get(reverse("admin_dashboard")).status_code, painel,
+                             usuario.username)
+            self.assertEqual(self.client.get(reverse("admin_funcionarios")).status_code, funcs,
+                             usuario.username)
+            self.assertEqual(self.client.get(reverse("admin_mesas")).status_code, painel,
+                             usuario.username)
+
+    def test_login_redireciona_por_cargo(self):
+        casos = [("garcom", "salao_mesas"), ("caixa", "admin_dashboard"),
+                 ("cozinha", "cozinha"), ("admin", "admin_dashboard"),
+                 ("cliente", "home")]
+        for username, destino in casos:
+            self.client.logout()
+            resposta = self.client.post(reverse("login"),
+                                        {"username": username, "password": "senha-teste-123"})
+            self.assertRedirects(resposta, reverse(destino), msg_prefix=username)
+
+    def test_admin_cadastra_funcionario_que_entra_e_desativado_nao(self):
+        self.client.force_login(self.admin)
+        resposta = self.client.post(reverse("admin_funcionario_novo"), {
+            "nome": "Novo Garçom", "username": "novogarcom", "email": "",
+            "telefone": "(86) 98888-1111", "cargo": "garcom",
+            "senha": "senha-nova-123", "ativo": "on"})
+        self.assertRedirects(resposta, reverse("admin_funcionarios"))
+        novo = User.objects.get(username="novogarcom")
+        self.assertTrue(novo.groups.filter(name="Garçom").exists())
+        self.client.logout()
+        resposta = self.client.post(reverse("login"),
+                                    {"username": "novogarcom", "password": "senha-nova-123"})
+        self.assertRedirects(resposta, reverse("salao_mesas"))
+        # Usuário duplicado é barrado.
+        self.client.force_login(self.admin)
+        resposta = self.client.post(reverse("admin_funcionario_novo"), {
+            "nome": "Cópia", "username": "novogarcom", "cargo": "caixa",
+            "senha": "senha-nova-123", "ativo": "on"})
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "Já existe um usuário")
+        # Desativado não entra; admin não desativa a si mesmo.
+        self.client.post(reverse("admin_funcionario_alternar", args=[novo.pk]))
+        self.client.logout()
+        resposta = self.client.post(reverse("login"),
+                                    {"username": "novogarcom", "password": "senha-nova-123"})
+        self.assertEqual(resposta.status_code, 200)  # continua na tela de login
+        self.client.force_login(self.admin)
+        self.client.post(reverse("admin_funcionario_alternar", args=[self.admin.pk]))
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+    def test_impressao_comanda_e_conta(self):
+        conta = self._abrir_mesa()
+        self._lancar_pizza(conta)
+        pedido = Pedido.objects.get(conta=conta)
+        self.client.force_login(self.cozinha)
+        resposta = self.client.get(reverse("imprimir_comanda", args=[pedido.pk]))
+        self.assertContains(resposta, "COMANDA DA COZINHA")
+        self.assertContains(resposta, "SALÃO · MESA 1")
+        self.assertContains(resposta, "CALABRESA")
+        self.assertContains(resposta, "sem cebola")
+        self.assertContains(resposta, "Carlos Garçom")
+        # Cliente comum não imprime comanda nem conta.
+        self.client.force_login(self.cliente)
+        self.assertEqual(self.client.get(
+            reverse("imprimir_comanda", args=[pedido.pk])).status_code, 302)
+        self.assertEqual(self.client.get(
+            reverse("imprimir_conta", args=[conta.pk])).status_code, 302)
+        # Conta impressa com taxa de 10%: 69 + 6,90 = 75,90.
+        self.client.force_login(self.garcom)
+        resposta = self.client.get(reverse("imprimir_conta", args=[conta.pk]))
+        self.assertContains(resposta, "MESA 1")
+        self.assertContains(resposta, "Família Teste")
+        self.assertContains(resposta, "75,90")
+        # Conta fechada pode ser reimpressa com pagamento e troco.
+        self.client.post(reverse("conta_fechar", args=[conta.pk]), {
+            "incluir_taxa": "on", "desconto": "0", "forma_pagamento": "dinheiro",
+            "valor_recebido": "100"})
+        resposta = self.client.get(reverse("imprimir_conta", args=[conta.pk]))
+        self.assertContains(resposta, "CONTA PAGA")
+        self.assertContains(resposta, "24,10")  # troco de 100 - 75,90
+
+    def test_relatorios_sem_dupla_contagem_do_salao(self):
+        from .views import _faturamento
+        from django.utils import timezone
+        from datetime import timedelta
+        conta = self._abrir_mesa()
+        self._lancar_pizza(conta)  # pedido do salão de 69,00
+        self.client.post(reverse("conta_fechar", args=[conta.pk]), {
+            "desconto": "0", "forma_pagamento": "pix"})  # sem taxa: total 69,00
+        Pedido.objects.create(cliente=self.cliente, origem="entrega",
+                              modalidade="entrega", status="entregue",
+                              total=Decimal("50.00"))
+        inicio = timezone.now() - timedelta(days=1)
+        dados = _faturamento(inicio)
+        # 69 (conta fechada) + 50 (delivery) = 119; o pedido da mesa não duplica.
+        self.assertEqual(dados["valor"], Decimal("119.00"))
+        self.assertEqual(dados["valor_salao"], Decimal("69.00"))
+        self.assertEqual(dados["qtd"], 2)

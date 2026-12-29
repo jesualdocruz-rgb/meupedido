@@ -4,21 +4,27 @@
 <h1>📊 Painel administrativo</h1>
 {% include "pedidos/_admin_nav.html" %}
 <div class="indicadores">
-  <div class="indicador"><div>Pedidos de hoje</div><div class="valor">{{ hoje.qtd }}</div></div>
+  <div class="indicador"><div>Vendas de hoje (pedidos + mesas)</div><div class="valor">{{ hoje.qtd }}</div></div>
   <div class="indicador"><div>Faturamento de hoje</div><div class="valor">R$ {{ hoje.valor|default:"0,00" }}</div></div>
   <div class="indicador"><div>Faturamento (7 dias)</div><div class="valor">R$ {{ semana.valor|default:"0,00" }}</div></div>
   <div class="indicador"><div>Faturamento (30 dias)</div><div class="valor">R$ {{ mes.valor|default:"0,00" }}</div></div>
   <div class="indicador"><div>Pedidos pendentes</div><div class="valor">{{ pendentes }}</div></div>
   <div class="indicador"><div>Ticket médio (30 dias)</div><div class="valor">R$ {{ mes.ticket|floatformat:2|default:"0,00" }}</div></div>
   <div class="indicador"><div>Clientes cadastrados</div><div class="valor">{{ total_clientes }}</div></div>
+  <div class="indicador"><div>Mesas ocupadas</div><div class="valor">{{ mesas_ocupadas }}/{{ mesas_total }}</div>
+    <small><a href="{% url 'admin_mesas' %}">Ver mesas/salão</a></small></div>
+  <div class="indicador"><div>Vendas do salão hoje</div><div class="valor">R$ {{ vendas_salao_hoje }}</div>
+    <small>contas de mesa fechadas hoje</small></div>
+  <div class="indicador"><div>Funcionários ativos</div><div class="valor">{{ funcionarios_ativos }}</div>
+    {% if user.is_staff %}<small><a href="{% url 'admin_funcionarios' %}">Gerenciar funcionários</a></small>{% endif %}</div>
 </div>
 <div class="caixa">
   <h2>Últimos pedidos</h2>
   <div class="tabela-rolavel"><table>
-    <tr><th>#</th><th>Cliente</th><th>Data</th><th>Status</th><th>Total</th><th></th></tr>
+    <tr><th>#</th><th>Cliente/Origem</th><th>Data</th><th>Status</th><th>Total</th><th></th></tr>
     {% for p in ultimos_pedidos %}
-    <tr><td>{{ p.pk }}</td><td>{{ p.cliente.first_name|default:p.cliente.username }}</td>
-      <td>{{ p.criado_em|date:"d/m H:i" }}</td><td class="status">{{ p.get_status_display }}</td>
+    <tr><td>{{ p.pk }}</td><td>{{ p.nome_cliente }}<br><small>{{ p.rotulo_origem }}</small></td>
+      <td>{{ p.criado_em|date:"d/m H:i" }}</td><td class="status">{{ p.status_rotulo }}</td>
       <td>R$ {{ p.total }}</td>
       <td><a class="btn btn-pequeno" href="{% url 'admin_pedido_detalhe' p.pk %}">Detalhes</a></td></tr>
     {% empty %}<tr><td colspan="6">Nenhum pedido ainda.</td></tr>{% endfor %}

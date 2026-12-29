@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Funcionários — Painel{% endblock %}
+{% block conteudo %}
+<h1>🧑‍🍳 Funcionários</h1>
+{% include "pedidos/_admin_nav.html" %}
+<p><a class="btn btn-verde" href="{% url 'admin_funcionario_novo' %}">➕ Cadastrar funcionário</a></p>
+<p>Garçom entra direto no salão, cozinha na fila de produção, caixa e administrador no painel.
+   Funcionário <strong>desativado</strong> não consegue entrar no sistema.</p>
+<div class="tabela-rolavel"><table>
+  <tr><th>Nome</th><th>Usuário</th><th>Cargo</th><th>Telefone</th><th>Último acesso</th><th>Situação</th><th>Ações</th></tr>
+  {% for f in funcionarios %}
+  <tr>
+    <td>{{ f.usuario.first_name|default:"—" }}</td>
+    <td><code>{{ f.usuario.username }}</code></td>
+    <td>{{ f.cargo_rotulo }}</td>
+    <td>{{ f.telefone|default:"—" }}</td>
+    <td>{% if f.usuario.last_login %}{{ f.usuario.last_login|date:"d/m/Y H:i" }}{% else %}nunca{% endif %}</td>
+    <td>{% if f.usuario.is_active %}✅ Ativo{% else %}🚫 Desativado{% endif %}</td>
+    <td style="white-space:nowrap">
+      <a class="btn btn-pequeno" href="{% url 'admin_funcionario_editar' f.usuario.pk %}">Editar</a>
+      {% if f.usuario.pk != user.pk %}
+      <form method="post" action="{% url 'admin_funcionario_alternar' f.usuario.pk %}" style="display:inline">
+        {% csrf_token %}
+        <button class="btn btn-pequeno btn-outline" type="submit">
+          {% if f.usuario.is_active %}Desativar{% else %}Ativar{% endif %}</button></form>
+      <a class="btn btn-pequeno btn-outline" href="{% url 'admin_funcionario_excluir' f.usuario.pk %}">Excluir</a>
+      {% endif %}
+    </td>
+  </tr>
+  {% empty %}<tr><td colspan="7">Nenhum funcionário cadastrado.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

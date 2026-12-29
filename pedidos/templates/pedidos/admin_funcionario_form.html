@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}{% if funcionario %}Editar funcionário{% else %}Cadastrar funcionário{% endif %} — Painel{% endblock %}
+{% block conteudo %}
+<h1>{% if funcionario %}✏️ Editar funcionário{% else %}➕ Cadastrar funcionário{% endif %}</h1>
+{% include "pedidos/_admin_nav.html" %}
+<form method="post" class="caixa estreita">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alerta alerta-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% for campo in form %}
+    {% if campo.name == "ativo" %}
+      <label style="display:block;padding:.5rem 0">{{ campo }} {{ campo.label }}</label>
+    {% else %}
+      <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+      {{ campo }}
+    {% endif %}
+    {% if campo.help_text %}<small>{{ campo.help_text }}</small><br>{% endif %}
+    {% for erro in campo.errors %}<div class="alerta alerta-error">{{ erro }}</div>{% endfor %}
+  {% endfor %}
+  <button class="btn btn-verde" type="submit" style="width:100%">Salvar funcionário</button>
+  <p style="text-align:center;margin-top:1rem">
+    <a href="{% url 'admin_funcionarios' %}">← Voltar para funcionários</a></p>
+</form>
+{% endblock %}

@@ -20,6 +20,10 @@
       <td><div class="barra-fundo"><div class="barra" style="width:{{ d.percentual }}%"></div></div></td></tr>
     {% endfor %}
   </table></div>
-  <p><small>Pedidos cancelados não entram no faturamento.</small></p>
+  <p><small>Pedidos cancelados não entram no faturamento. As vendas do salão entram
+     pelas <strong>contas de mesa fechadas</strong> (os pedidos da mesa não são
+     contados de novo, para não duplicar).
+     Hoje: salão R$ {{ hoje.valor_salao }} ({{ hoje.qtd_salao }} conta(s)) •
+     delivery/retirada R$ {{ hoje.valor_delivery }}.</small></p>
 </div>
 {% endblock %}

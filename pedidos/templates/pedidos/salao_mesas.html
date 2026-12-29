@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Salão — Mesas — Meu Pedido{% endblock %}
+{% block conteudo %}
+<h1>🍽️ Salão — mesas</h1>
+<p>{{ ocupadas }} mesa(s) ocupada(s){% if aguardando %} • {{ aguardando }} aguardando conta{% endif %}.
+   Toque em uma mesa livre para abrir, ou em uma ocupada para atender.</p>
+<div class="grade-mesas">
+  {% for mesa in mesas %}
+  <a class="mesa mesa-{{ mesa.status_salao }}" href="{% url 'mesa_detalhe' mesa.pk %}">
+    <div class="mesa-numero">Mesa {{ mesa.numero }}</div>
+    <div class="mesa-status">{{ mesa.status_salao_rotulo }}</div>
+    {% with conta=mesa.conta_aberta %}
+    {% if conta %}
+      <div>{% if conta.cliente_nome %}{{ conta.cliente_nome }} • {% endif %}{{ conta.numero_pessoas }} pessoa(s)</div>
+      <div>Garçom: {% if conta.garcom %}{{ conta.garcom.first_name|default:conta.garcom.username }}{% else %}—{% endif %}</div>
+      <div>Aberta há {{ conta.aberta_em|timesince }}</div>
+      <div class="mesa-total">R$ {{ conta.total_atual }}</div>
+    {% else %}
+      <div>Capacidade: {{ mesa.capacidade }} pessoas</div>
+      <div class="mesa-total">Abrir mesa →</div>
+    {% endif %}
+    {% endwith %}
+  </a>
+  {% empty %}
+  <div class="caixa">Nenhuma mesa cadastrada. Rode <code>python manage.py seed</code>.</div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titulo %}Mesas / Salão — Painel{% endblock %}
+{% block conteudo %}
+<h1>🍽️ Mesas / Salão</h1>
+{% include "pedidos/_admin_nav.html" %}
+<p><a class="btn btn-verde" href="{% url 'salao_mesas' %}">Abrir área do salão (garçom)</a></p>
+<div class="grade-mesas">
+  {% for mesa in mesas %}
+  <a class="mesa mesa-{{ mesa.status_salao }}" href="{% url 'mesa_detalhe' mesa.pk %}">
+    <div class="mesa-numero">Mesa {{ mesa.numero }}</div>
+    <div class="mesa-status">{{ mesa.status_salao_rotulo }}</div>
+    {% with conta=mesa.conta_aberta %}
+    {% if conta %}
+      <div>{% if conta.cliente_nome %}{{ conta.cliente_nome }} • {% endif %}{{ conta.numero_pessoas }} pessoa(s)</div>
+      <div>Garçom: {% if conta.garcom %}{{ conta.garcom.first_name|default:conta.garcom.username }}{% else %}—{% endif %}</div>
+      <div class="mesa-total">R$ {{ conta.total_atual }}</div>
+    {% else %}<div class="mesa-total">Livre</div>{% endif %}
+    {% endwith %}
+  </a>
+  {% endfor %}
+</div>
+
+<div class="caixa">
+  <h2>Contas abertas</h2>
+  <div class="tabela-rolavel"><table>
+    <tr><th>Mesa</th><th>Cliente</th><th>Garçom</th><th>Abertura</th><th>Status</th><th>Total atual</th><th>Ações</th></tr>
+    {% for conta in contas_abertas %}
+    <tr><td>{{ conta.mesa.numero }}</td><td>{{ conta.cliente_nome|default:"—" }}</td>
+      <td>{% if conta.garcom %}{{ conta.garcom.first_name|default:conta.garcom.username }}{% else %}—{% endif %}</td>
+      <td>{{ conta.aberta_em|date:"d/m H:i" }}</td><td class="status">{{ conta.get_status_display }}</td>
+      <td>R$ {{ conta.total_atual }}</td>
+      <td style="white-space:nowrap">
+        <a class="btn btn-pequeno" href="{% url 'conta_detalhe' conta.pk %}">Abrir</a>
+        <a class="btn btn-pequeno btn-outline" target="_blank" href="{% url 'imprimir_conta' conta.pk %}">🧾 Conta</a>
+      </td></tr>
+    {% empty %}<tr><td colspan="7">Nenhuma conta aberta.</td></tr>{% endfor %}
+  </table></div>
+</div>
+
+<div class="caixa">
+  <h2>Contas fechadas recentes</h2>
+  <div class="tabela-rolavel"><table>
+    <tr><th>Mesa</th><th>Cliente</th><th>Garçom</th><th>Fechamento</th><th>Pagamento</th><th>Total</th><th>Ações</th></tr>
+    {% for conta in contas_fechadas %}
+    <tr><td>{{ conta.mesa.numero }}</td><td>{{ conta.cliente_nome|default:"—" }}</td>
+      <td>{% if conta.garcom %}{{ conta.garcom.first_name|default:conta.garcom.username }}{% else %}—{% endif %}</td>
+      <td>{{ conta.fechada_em|date:"d/m/Y H:i" }}</td>
+      <td>{{ conta.get_forma_pagamento_display }}</td><td>R$ {{ conta.total }}</td>
+      <td style="white-space:nowrap">
+        <a class="btn btn-pequeno" href="{% url 'conta_detalhe' conta.pk %}">Detalhes</a>
+        <a class="btn btn-pequeno btn-outline" target="_blank" href="{% url 'imprimir_conta' conta.pk %}">🧾 Reimprimir</a>
+      </td></tr>
+    {% empty %}<tr><td colspan="7">Nenhuma conta fechada ainda.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

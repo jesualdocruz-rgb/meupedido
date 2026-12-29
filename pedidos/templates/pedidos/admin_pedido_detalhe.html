@@ -4,14 +4,21 @@
 <h1>Pedido #{{ pedido.pk }}</h1>
 {% include "pedidos/_admin_nav.html" %}
 <div class="caixa">
-  <p><strong>Cliente:</strong> {{ pedido.cliente.first_name|default:pedido.cliente.username }}
-     ({{ pedido.cliente.username }}) {% if pedido.telefone %}• 📞 {{ pedido.telefone }}{% endif %}<br>
+  <p><strong>Cliente:</strong> {{ pedido.nome_cliente }}
+     {% if pedido.cliente %}({{ pedido.cliente.username }}){% endif %}
+     {% if pedido.telefone %}• 📞 {{ pedido.telefone }}{% endif %}<br>
      <strong>Data:</strong> {{ pedido.criado_em|date:"d/m/Y H:i" }} •
-     <strong>Modalidade:</strong> {{ pedido.get_modalidade_display }}
+     <strong>Origem:</strong> {{ pedido.rotulo_origem }}
+     {% if pedido.garcom %}• <strong>Garçom:</strong> {{ pedido.garcom.first_name|default:pedido.garcom.username }}{% endif %}
+     {% if pedido.conta %}• <a href="{% url 'conta_detalhe' pedido.conta.pk %}">conta da mesa</a>{% endif %}
      {% if pedido.endereco_entrega %}<br><strong>Endereço:</strong> {{ pedido.endereco_entrega }}{% endif %}
      <br><strong>Pagamento:</strong> {{ pedido.get_forma_pagamento_display }}
      {% if pedido.troco_para %}(troco para R$ {{ pedido.troco_para }}){% endif %}
      {% if pedido.observacao %}<br><strong>Observação:</strong> {{ pedido.observacao }}{% endif %}</p>
+  <p><a class="btn btn-outline" target="_blank"
+        href="{% url 'imprimir_comanda' pedido.pk %}">🖨️ Imprimir comanda da cozinha</a>
+     {% if pedido.conta %}<a class="btn btn-outline" target="_blank"
+        href="{% url 'imprimir_conta' pedido.conta.pk %}">🧾 Imprimir conta da mesa</a>{% endif %}</p>
   <h2>Itens</h2>
   {% for item in pedido.itens.all %}
     <div class="total-linha"><span>{{ item.quantidade }}x {{ item.nome }}

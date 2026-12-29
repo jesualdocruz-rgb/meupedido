@@ -58,3 +58,14 @@ th,td{padding:.6rem .5rem;border-bottom:1px solid #f0e2d4;text-align:left;vertic
 .total-final{font-size:1.3rem;font-weight:800;color:var(--vermelho);border-top:2px solid #f0d9c8;padding-top:.6rem}
 .opcoes label{display:block;font-weight:500;padding:.35rem 0}
 @media(max-width:640px){.hero h1{font-size:1.6rem}.topo nav{margin-left:0}}
+.grade-mesas{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:1rem;margin-bottom:1.4rem}
+.mesa{display:block;background:#fff;border-radius:14px;padding:1.1rem;text-decoration:none;color:#333;box-shadow:0 2px 8px rgba(78,52,46,.12);border-top:8px solid #bbb}
+.mesa:hover{transform:translateY(-2px)}
+.mesa-livre{border-top-color:var(--verde)}
+.mesa-ocupada{border-top-color:var(--vermelho);background:#fff3e0}
+.mesa-aguardando_conta{border-top-color:#f9a825;background:#fffde7}
+.mesa-numero{font-size:1.35rem;font-weight:800}
+.mesa-status{font-weight:800;color:var(--laranja);margin-bottom:.4rem}
+.mesa-livre .mesa-status{color:var(--verde)}
+.mesa-total{font-size:1.2rem;font-weight:800;color:var(--vermelho);margin-top:.5rem}
+details summary{cursor:pointer;font-weight:600;padding:.35rem 0}

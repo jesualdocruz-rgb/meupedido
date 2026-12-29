@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Lançar pedido — Mesa {{ conta.mesa.numero }}{% endblock %}
+{% block conteudo %}
+<h1>➕ Lançar pedido — Mesa {{ conta.mesa.numero }}</h1>
+<p>Conta #{{ conta.pk }}{% if conta.cliente_nome %} • {{ conta.cliente_nome }}{% endif %}
+   • <a href="{% url 'conta_detalhe' conta.pk %}">voltar para a mesa</a></p>
+
+<div class="caixa">
+  <h2>🧾 Pedido em montagem</h2>
+  {% for linha in linhas %}
+  <div class="total-linha">
+    <span>{{ linha.quantidade }}x {{ linha.produto.nome }}
+      {% if linha.opcoes %}<br><small>{{ linha.opcoes }}</small>{% endif %}</span>
+    <span>R$ {{ linha.total }}
+      <form method="post" style="display:inline">{% csrf_token %}
+        <input type="hidden" name="acao" value="remover">
+        <input type="hidden" name="chave" value="{{ linha.chave }}">
+        <button class="btn btn-pequeno btn-outline" type="submit">Remover</button></form></span>
+  </div>
+  {% empty %}
+  <p>Nenhum item ainda. Escolha no cardápio abaixo.</p>
+  {% endfor %}
+  <div class="total-linha total-final"><span>Subtotal do pedido</span><span>R$ {{ subtotal }}</span></div>
+  <form method="post" style="margin-top:1rem">
+    {% csrf_token %}
+    <input type="hidden" name="acao" value="enviar">
+    <label for="observacao_pedido">Observação geral para a cozinha (opcional)</label>
+    <input class="form-control" id="observacao_pedido" name="observacao_pedido" maxlength="500"
+           placeholder="Ex.: aniversário, trazer vela...">
+    <button class="btn btn-verde" type="submit" {% if not linhas %}disabled{% endif %}>
+      👨‍🍳 Enviar pedido para a cozinha</button>
+    <small>O preço é recalculado no servidor. Depois de enviar, dá para imprimir a comanda.</small>
+  </form>
+</div>
+
+<h2>🍕 Pizzas</h2>
+<div class="grade">{% for p in pizzas %}{% include "pedidos/_produto_salao.html" %}{% endfor %}</div>
+<h2>🥤 Bebidas</h2>
+<div class="grade">{% for p in bebidas %}{% include "pedidos/_produto_salao.html" %}{% endfor %}</div>
+<h2>🍟 Acompanhamentos</h2>
+<div class="grade">{% for p in acompanhamentos %}{% include "pedidos/_produto_salao.html" %}{% endfor %}</div>
+{% endblock %}

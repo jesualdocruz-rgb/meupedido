@@ -11,7 +11,8 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from pedidos.models import (
-    Adicional, Borda, Categoria, Cupom, ItemPedido, Pedido, PerfilCliente, Produto,
+    Adicional, Borda, Categoria, ContaMesa, Cupom, ItemPedido, Mesa, Pedido,
+    PerfilCliente, PerfilFuncionario, Produto,
 )
 
 PIZZAS = [
@@ -89,20 +90,39 @@ class Command(BaseCommand):
                 codigo=codigo, defaults={"percentual": percentual, "ativo": True})
 
         # Usuários de demonstração (APENAS para uso local — troque as senhas).
-        grupo_cozinha, _ = Group.objects.get_or_create(name="Cozinha")
-        admin, criado = User.objects.get_or_create(
-            username="admin", defaults={"first_name": "Administrador", "email": "admin@meupedido.local"})
-        admin.is_staff = admin.is_superuser = True
-        if criado:
-            admin.set_password("admin123")
-        admin.save()
+        grupos = {nome: Group.objects.get_or_create(name=nome)[0]
+                  for nome in ("Administrador", "Garçom", "Cozinha", "Caixa")}
 
-        cozinha, criado = User.objects.get_or_create(
-            username="cozinha", defaults={"first_name": "Equipe da Cozinha"})
-        if criado:
-            cozinha.set_password("cozinha123")
-        cozinha.save()
-        cozinha.groups.add(grupo_cozinha)
+        def funcionario(username, nome, senha, cargo, grupo, staff=False):
+            usuario, criado = User.objects.get_or_create(
+                username=username, defaults={"first_name": nome})
+            if criado:
+                usuario.set_password(senha)
+            usuario.first_name = usuario.first_name or nome
+            usuario.is_active = True
+            if staff:
+                usuario.is_staff = usuario.is_superuser = True
+            usuario.save()
+            usuario.groups.set([grupos[grupo]])
+            PerfilFuncionario.objects.update_or_create(
+                usuario=usuario, defaults={"cargo": cargo})
+            return usuario
+
+        admin = funcionario("admin", "Administrador", "admin123",
+                            "administrador", "Administrador", staff=True)
+        admin.email = admin.email or "admin@meupedido.local"
+        admin.save(update_fields=["email"])
+        cozinha = funcionario("cozinha", "Equipe da Cozinha", "cozinha123",
+                              "cozinha", "Cozinha")
+        garcom = funcionario("garcom", "Carlos Garçom", "garcom123", "garcom", "Garçom")
+        caixa = funcionario("caixa", "Paula Caixa", "caixa123", "caixa", "Caixa")
+
+        # Mesas do salão (12 mesas).
+        mesas = {}
+        for numero in range(1, 13):
+            mesas[numero], _ = Mesa.objects.get_or_create(
+                numero=numero,
+                defaults={"capacidade": 6 if numero in (3, 7, 10) else 4, "ativa": True})
 
         cliente, criado = User.objects.get_or_create(
             username="cliente",
@@ -116,13 +136,81 @@ class Command(BaseCommand):
             "referencia": "Perto da praça",
         })
 
-        if Pedido.objects.exists():
-            self.stdout.write(self.style.SUCCESS(
-                "Seed concluído (pedidos de exemplo já existiam, não foram duplicados)."))
-            self._logins()
-            return
-
         agora = timezone.now()
+        if not Pedido.objects.filter(origem__in=["entrega", "retirada"]).exists():
+            self._pedidos_delivery_exemplo(cliente, agora)
+        if not ContaMesa.objects.exists():
+            self._salao_exemplo(mesas, garcom, agora)
+
+        self.stdout.write(self.style.SUCCESS(
+            f"Seed concluído: {Produto.objects.count()} produtos, {Cupom.objects.count()} cupons, "
+            f"{Mesa.objects.count()} mesas, {Pedido.objects.count()} pedidos, "
+            f"{ContaMesa.objects.count()} contas de mesa (exemplos não são duplicados)."))
+        self._logins()
+
+    def _pedido_com_itens(self, itens, **campos):
+        """Cria pedido + itens calculando o preço no servidor (como no site)."""
+        subtotal = Decimal("0.00")
+        linhas = []
+        for nome, tamanho, borda_nome, qtd in itens:
+            produto = Produto.objects.get(nome=nome)
+            borda = Borda.objects.filter(nome=borda_nome).first() if borda_nome else None
+            unitario = produto.preco_por_tamanho(tamanho or "M") if produto.tipo == "pizza" \
+                else produto.preco_atual
+            if borda:
+                unitario += borda.preco
+            subtotal += unitario * qtd
+            linhas.append((produto, tamanho, borda_nome, qtd, unitario))
+        campos.setdefault("subtotal", subtotal)
+        campos.setdefault("total", subtotal + campos.get("taxa_entrega", Decimal("0.00")))
+        pedido = Pedido.objects.create(**campos)
+        for produto, tamanho, borda_nome, qtd, unitario in linhas:
+            ItemPedido.objects.create(
+                pedido=pedido, produto=produto, nome=produto.nome, tipo=produto.tipo,
+                tamanho=tamanho, borda=borda_nome, preco_unitario=unitario, quantidade=qtd)
+        return pedido
+
+    def _salao_exemplo(self, mesas, garcom, agora):
+        """Mesa 3 ocupada, mesa 7 aguardando conta e 1 conta fechada ontem."""
+        conta3 = ContaMesa.objects.create(
+            mesa=mesas[3], cliente_nome="Família Silva", numero_pessoas=4,
+            garcom=garcom, status=ContaMesa.Status.ABERTA,
+            aberta_em=agora - timedelta(minutes=45))
+        self._pedido_com_itens(
+            [("Calabresa", "G", "Catupiry", 1), ("Coca-Cola 2L", "", "", 1)],
+            cliente=None, origem="salao", modalidade="salao", conta=conta3,
+            garcom=garcom, status="em_preparacao", forma_pagamento="mesa",
+            criado_em=agora - timedelta(minutes=40))
+
+        conta7 = ContaMesa.objects.create(
+            mesa=mesas[7], cliente_nome="Casal Oliveira", numero_pessoas=2,
+            garcom=garcom, status=ContaMesa.Status.AGUARDANDO_CONTA,
+            aberta_em=agora - timedelta(hours=1, minutes=20))
+        self._pedido_com_itens(
+            [("Marguerita", "M", "", 1), ("Suco de Laranja 500ml", "", "", 2)],
+            cliente=None, origem="salao", modalidade="salao", conta=conta7,
+            garcom=garcom, status="entregue", forma_pagamento="mesa",
+            criado_em=agora - timedelta(hours=1))
+
+        conta_fechada = ContaMesa.objects.create(
+            mesa=mesas[5], cliente_nome="Turma da UESPI", numero_pessoas=5,
+            garcom=garcom, status=ContaMesa.Status.FECHADA,
+            aberta_em=agora - timedelta(days=1, hours=3),
+            fechada_em=agora - timedelta(days=1, hours=1),
+            incluir_taxa_servico=True, forma_pagamento="pix")
+        self._pedido_com_itens(
+            [("Portuguesa", "G", "", 1), ("Batata Frita", "", "", 1),
+             ("Guaraná Antarctica 2L", "", "", 1)],
+            cliente=None, origem="salao", modalidade="salao", conta=conta_fechada,
+            garcom=garcom, status="entregue", forma_pagamento="mesa",
+            criado_em=agora - timedelta(days=1, hours=2, minutes=30))
+        _sub, _taxa, _desc, total = conta_fechada.calcular()
+        conta_fechada.total = total
+        conta_fechada.valor_recebido = total
+        conta_fechada.troco = Decimal("0.00")
+        conta_fechada.save(update_fields=["total", "valor_recebido", "troco"])
+
+    def _pedidos_delivery_exemplo(self, cliente, agora):
         exemplos = [
             # (status, modalidade, dias atrás, [(produto, tamanho, borda, qtd)], pagamento)
             ("recebido", "entrega", 0, [("Calabresa", "G", "Catupiry", 1), ("Coca-Cola 2L", "", "", 1)], "pix"),
@@ -136,38 +224,21 @@ class Command(BaseCommand):
             ("entregue", "entrega", 20, [("Vegetariana", "M", "Cream Cheese", 1)], "cartao"),
         ]
         for status, modalidade, dias, itens, pagamento in exemplos:
-            subtotal = Decimal("0.00")
-            linhas = []
-            for nome, tamanho, borda_nome, qtd in itens:
-                produto = Produto.objects.get(nome=nome)
-                borda = Borda.objects.filter(nome=borda_nome).first() if borda_nome else None
-                unitario = produto.preco_por_tamanho(tamanho or "M") if produto.tipo == "pizza" \
-                    else produto.preco_atual
-                if borda:
-                    unitario += borda.preco
-                subtotal += unitario * qtd
-                linhas.append((produto, tamanho, borda_nome, qtd, unitario))
             taxa = Decimal("7.00") if modalidade == "entrega" else Decimal("0.00")
-            pedido = Pedido.objects.create(
-                cliente=cliente, status=status, modalidade=modalidade,
-                endereco_entrega="Rua das Flores, 123 — Centro, Pedro II" if modalidade == "entrega" else "",
+            self._pedido_com_itens(
+                itens, cliente=cliente, status=status, modalidade=modalidade,
+                origem=modalidade,
+                endereco_entrega="Rua das Flores, 123 — Centro, Pedro II"
+                if modalidade == "entrega" else "",
                 telefone="(86) 99999-0000", forma_pagamento=pagamento,
-                subtotal=subtotal, desconto=Decimal("0.00"), taxa_entrega=taxa,
-                total=subtotal + taxa, criado_em=agora - timedelta(days=dias, hours=2),
-            )
-            for produto, tamanho, borda_nome, qtd, unitario in linhas:
-                ItemPedido.objects.create(
-                    pedido=pedido, produto=produto, nome=produto.nome, tipo=produto.tipo,
-                    tamanho=tamanho, borda=borda_nome, preco_unitario=unitario, quantidade=qtd)
-
-        self.stdout.write(self.style.SUCCESS(
-            f"Seed concluído: {Produto.objects.count()} produtos, {Cupom.objects.count()} cupons, "
-            f"{Pedido.objects.count()} pedidos de exemplo."))
-        self._logins()
+                desconto=Decimal("0.00"), taxa_entrega=taxa,
+                criado_em=agora - timedelta(days=dias, hours=2))
 
     def _logins(self):
         self.stdout.write(
             "Logins de demonstração (só para uso local):\n"
             "  admin   / admin123    (painel administrativo)\n"
+            "  garcom  / garcom123   (salão/mesas)\n"
             "  cozinha / cozinha123  (área da cozinha)\n"
+            "  caixa   / caixa123    (painel + salão)\n"
             "  cliente / cliente123  (cliente com pedidos de exemplo)")

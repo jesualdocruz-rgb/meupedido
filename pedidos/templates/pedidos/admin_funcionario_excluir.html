@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Excluir funcionário — Painel{% endblock %}
+{% block conteudo %}
+<div class="caixa estreita">
+  <h1>🗑️ Excluir funcionário</h1>
+  <p>Tem certeza que quer excluir <strong>{{ funcionario.first_name|default:funcionario.username }}</strong>
+     (<code>{{ funcionario.username }}</code>)? Ele não conseguirá mais entrar no sistema.</p>
+  <p>Se a pessoa só saiu da equipe, prefira <strong>desativar</strong> para manter o histórico.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn" type="submit">Sim, excluir</button>
+    <a class="btn btn-outline" href="{% url 'admin_funcionarios' %}">Cancelar</a>
+  </form>
+</div>
+{% endblock %}

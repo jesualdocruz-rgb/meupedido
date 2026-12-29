@@ -82,3 +82,49 @@ class CupomForm(forms.ModelForm):
         widgets = {"codigo": forms.TextInput(attrs=CLASSE),
                    "percentual": forms.NumberInput(attrs={**CLASSE, "min": "1", "max": "90"}),
                    "valido_ate": forms.DateInput(attrs={**CLASSE, "type": "date"})}
+
+
+class FuncionarioForm(forms.Form):
+    """Cadastro/edição de funcionário no painel (User + grupo do cargo)."""
+
+    nome = forms.CharField(label="Nome completo", max_length=150,
+                           widget=forms.TextInput(attrs=CLASSE))
+    username = forms.CharField(label="Usuário de login", max_length=150,
+                               widget=forms.TextInput(attrs=CLASSE))
+    email = forms.EmailField(label="E-mail (opcional)", required=False,
+                             widget=forms.EmailInput(attrs=CLASSE))
+    telefone = forms.CharField(label="Telefone (opcional)", required=False, max_length=20,
+                               widget=forms.TextInput(attrs=CLASSE))
+    cargo = forms.ChoiceField(
+        label="Cargo", choices=[
+            ("garcom", "Garçom"), ("cozinha", "Cozinha"),
+            ("caixa", "Caixa"), ("administrador", "Administrador"),
+        ], widget=forms.Select(attrs={"class": "form-select"}))
+    senha = forms.CharField(
+        label="Senha", required=False,
+        widget=forms.PasswordInput(attrs=CLASSE, render_value=False),
+        help_text="Na edição, deixe em branco para manter a senha atual.")
+    ativo = forms.BooleanField(label="Funcionário ativo (pode entrar no sistema)",
+                               required=False, initial=True)
+
+    def __init__(self, *args, funcionario=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.funcionario = funcionario
+        if funcionario is None:
+            self.fields["senha"].required = True
+            self.fields["senha"].help_text = "Mínimo de 6 caracteres."
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        qs = User.objects.filter(username__iexact=username)
+        if self.funcionario is not None:
+            qs = qs.exclude(pk=self.funcionario.pk)
+        if qs.exists():
+            raise forms.ValidationError("Já existe um usuário com esse login. Escolha outro.")
+        return username
+
+    def clean_senha(self):
+        senha = self.cleaned_data.get("senha", "")
+        if senha and len(senha) < 6:
+            raise forms.ValidationError("A senha precisa ter pelo menos 6 caracteres.")
+        return senha

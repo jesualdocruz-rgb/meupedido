@@ -2,20 +2,23 @@
 {% block titulo %}Cozinha — Meu Pedido{% endblock %}
 {% block conteudo %}
 <h1>👨‍🍳 Cozinha e atendimento</h1>
-<p>Fila de produção em ordem de chegada. Pedidos <strong>prontos</strong> ficam destacados em verde.
+<p>Fila de produção em ordem de chegada (delivery, retirada e <strong>salão</strong>).
+   Pedidos <strong>prontos</strong> ficam destacados em verde.
    Esta página se atualiza sozinha a cada 20 segundos.</p>
 
 {% if prontos %}
-<div class="alerta alerta-success">✅ {{ prontos|length }} pedido(s) PRONTO(S) para entrega/retirada:
-  {% for p in prontos %}#{{ p.pk }} {% endfor %}</div>
+<div class="alerta alerta-success">✅ {{ prontos|length }} pedido(s) PRONTO(S):
+  {% for p in prontos %}#{{ p.pk }} ({{ p.rotulo_origem }}) {% endfor %}</div>
 {% endif %}
 
 {% for pedido in pedidos %}
 <div class="caixa pedido-cozinha {% if pedido.status == 'pronto' %}pronto{% endif %}">
-  <h2>Pedido #{{ pedido.pk }} — <span class="status">{{ pedido.get_status_display }}</span></h2>
-  <p>{{ pedido.criado_em|date:"d/m/Y H:i" }} • Cliente: <strong>{{ pedido.cliente.first_name|default:pedido.cliente.username }}</strong>
+  <h2>Pedido #{{ pedido.pk }} — {{ pedido.rotulo_origem }} —
+      <span class="status">{{ pedido.status_rotulo }}</span></h2>
+  <p>{{ pedido.criado_em|date:"d/m/Y H:i" }} • Cliente: <strong>{{ pedido.nome_cliente }}</strong>
+     {% if pedido.garcom %}• Garçom: <strong>{{ pedido.garcom.first_name|default:pedido.garcom.username }}</strong>{% endif %}
      {% if pedido.telefone %}• 📞 {{ pedido.telefone }}{% endif %}<br>
-     {{ pedido.get_modalidade_display }}
+     {{ pedido.rotulo_origem }}
      {% if pedido.endereco_entrega %}• 📍 {{ pedido.endereco_entrega }}{% endif %}
      • {{ pedido.get_forma_pagamento_display }} • R$ {{ pedido.total }}</p>
   <ul class="itens-grandes">
@@ -25,11 +28,14 @@
     {% endfor %}
   </ul>
   {% if pedido.observacao %}<div class="alerta alerta-warning">⚠️ {{ pedido.observacao }}</div>{% endif %}
+  <p><a class="btn btn-outline" target="_blank"
+        href="{% url 'imprimir_comanda' pedido.pk %}">🖨️ Imprimir comanda</a></p>
   <form method="post" action="{% url 'cozinha_avancar' pedido.pk %}">
     {% csrf_token %}
     <button class="btn btn-verde" type="submit">
       {% if pedido.status == "recebido" %}▶ Começar a preparar
       {% elif pedido.status == "em_preparacao" %}✅ Marcar como pronto
+      {% elif pedido.status == "pronto" and pedido.eh_salao %}🍽️ Servido na mesa
       {% elif pedido.status == "pronto" and pedido.modalidade == "entrega" %}🛵 Saiu para entrega
       {% elif pedido.status == "pronto" %}🏪 Entregar ao cliente (retirada)
       {% elif pedido.status == "saiu_para_entrega" %}✔ Confirmar entrega{% endif %}

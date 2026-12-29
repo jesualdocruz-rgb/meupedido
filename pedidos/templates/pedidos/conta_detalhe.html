@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block titulo %}Mesa {{ conta.mesa.numero }} — Conta #{{ conta.pk }}{% endblock %}
+{% block conteudo %}
+<h1>🪑 Mesa {{ conta.mesa.numero }} — <span class="status">{{ conta.get_status_display }}</span></h1>
+<p>Conta #{{ conta.pk }} • Aberta em {{ conta.aberta_em|date:"d/m/Y H:i" }}
+   (há {{ conta.aberta_em|timesince }})
+   {% if conta.fechada_em %}• Fechada em {{ conta.fechada_em|date:"d/m/Y H:i" }}{% endif %}<br>
+   Cliente: <strong>{{ conta.cliente_nome|default:"(sem nome)" }}</strong> •
+   {{ conta.numero_pessoas }} pessoa(s) •
+   Garçom: <strong>{% if conta.garcom %}{{ conta.garcom.first_name|default:conta.garcom.username }}{% else %}—{% endif %}</strong></p>
+
+{% if imprimir_pedido %}
+<div class="alerta alerta-success">🖨️ Pedido #{{ imprimir_pedido }} enviado para a cozinha.
+  <a class="btn btn-pequeno btn-verde" target="_blank"
+     href="{% url 'imprimir_comanda' imprimir_pedido %}">Imprimir comanda da cozinha agora</a></div>
+{% endif %}
+
+{% if conta.esta_aberta %}
+<div class="filtros">
+  <a href="{% url 'conta_lancar' conta.pk %}">➕ Lançar pedido na mesa</a>
+  <a href="{% url 'imprimir_conta' conta.pk %}" target="_blank">🧾 Imprimir conta</a>
+  <a href="{% url 'conta_fechar' conta.pk %}">💳 Fechar mesa / pagamento</a>
+</div>
+{% else %}
+<div class="filtros">
+  <a href="{% url 'imprimir_conta' conta.pk %}" target="_blank">🧾 Imprimir conta{% if conta.status == "fechada" %} paga{% endif %}</a>
+  <a href="{% url 'salao_mesas' %}">🍽️ Mapa de mesas</a>
+</div>
+{% endif %}
+
+<div class="caixa">
+  <h2>Pedidos da mesa</h2>
+  {% for pedido in conta.pedidos.all %}
+  <div style="border-bottom:1px solid #f0e2d4;padding:.7rem 0">
+    <strong>Pedido #{{ pedido.pk }}</strong> — <span class="status">{{ pedido.status_rotulo }}</span>
+    <small>{{ pedido.criado_em|date:"d/m H:i" }}
+      {% if pedido.garcom %}• garçom {{ pedido.garcom.first_name|default:pedido.garcom.username }}{% endif %}</small>
+    <a class="btn btn-pequeno btn-outline" target="_blank"
+       href="{% url 'imprimir_comanda' pedido.pk %}">🖨️ Comanda</a>
+    <ul class="itens-grandes">
+      {% for item in pedido.itens.all %}
+      <li>{{ item.quantidade }}x {{ item.nome }} — R$ {{ item.subtotal }}
+        {% if item.descricao_opcoes %}<br><small>{{ item.descricao_opcoes }}</small>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if pedido.observacao %}<div class="alerta alerta-warning">⚠️ {{ pedido.observacao }}</div>{% endif %}
+  </div>
+  {% empty %}
+  <p>Nenhum pedido lançado ainda nesta mesa.</p>
+  {% endfor %}
+  <div class="total-linha"><span>Subtotal</span><span>R$ {{ subtotal }}</span></div>
+  <div class="total-linha"><span>Taxa de serviço ({{ conta.taxa_servico_percentual }}%)</span><span>R$ {{ taxa }}</span></div>
+  <div class="total-linha"><span>Desconto</span><span>- R$ {{ desconto }}</span></div>
+  <div class="total-linha total-final"><span>Total</span><span>R$ {{ total }}</span></div>
+  {% if conta.status == "fechada" %}
+  <p><strong>Pagamento:</strong> {{ conta.get_forma_pagamento_display }}
+     {% if conta.valor_recebido %}• recebido R$ {{ conta.valor_recebido }}{% endif %}
+     {% if conta.troco %}• troco R$ {{ conta.troco }}{% endif %}</p>
+  {% endif %}
+</div>
+
+{% if conta.esta_aberta %}
+<div style="display:flex;gap:.6rem;flex-wrap:wrap">
+  {% if conta.status == "aberta" %}
+  <form method="post" action="{% url 'conta_solicitar' conta.pk %}">{% csrf_token %}
+    <button class="btn btn-laranja" type="submit">🧾 Cliente pediu a conta</button></form>
+  {% else %}
+  <form method="post" action="{% url 'conta_reabrir' conta.pk %}">{% csrf_token %}
+    <button class="btn btn-outline" type="submit">↩ Voltar para atendimento</button></form>
+  {% endif %}
+  <a class="btn" href="{% url 'conta_fechar' conta.pk %}">💳 Fechar mesa</a>
+  {% if subtotal == 0 %}
+  <form method="post" action="{% url 'conta_cancelar' conta.pk %}">{% csrf_token %}
+    <button class="btn btn-outline" type="submit">Cancelar conta (sem consumo)</button></form>
+  {% endif %}
+</div>
+{% endif %}
+<p style="margin-top:1rem"><a href="{% url 'salao_mesas' %}">← Mapa de mesas</a></p>
+{% endblock %}

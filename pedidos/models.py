@@ -156,6 +156,161 @@ class PerfilCliente(models.Model):
         return " — ".join(p for p in partes if p)
 
 
+CARGOS_FUNCIONARIO = [
+    ("administrador", "Administrador"),
+    ("garcom", "Garçom"),
+    ("cozinha", "Cozinha"),
+    ("caixa", "Caixa"),
+]
+# Nome do grupo do Django correspondente a cada cargo.
+GRUPO_POR_CARGO = {
+    "administrador": "Administrador",
+    "garcom": "Garçom",
+    "cozinha": "Cozinha",
+    "caixa": "Caixa",
+}
+CARGO_POR_GRUPO = {grupo: cargo for cargo, grupo in GRUPO_POR_CARGO.items()}
+
+
+class PerfilFuncionario(models.Model):
+    """Dados de funcionário ligados ao User (o cargo também vira grupo)."""
+
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="perfil_funcionario")
+    cargo = models.CharField(max_length=20, choices=CARGOS_FUNCIONARIO, default="garcom")
+    telefone = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        verbose_name = "Perfil de funcionário"
+        verbose_name_plural = "Perfis de funcionários"
+
+    def __str__(self):
+        return f"{self.usuario.username} ({self.get_cargo_display()})"
+
+
+class Mesa(models.Model):
+    numero = models.PositiveIntegerField(unique=True)
+    capacidade = models.PositiveIntegerField("Capacidade (pessoas)", default=4)
+    ativa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["numero"]
+        verbose_name = "Mesa do salão"
+        verbose_name_plural = "Mesas do salão"
+
+    def __str__(self):
+        return f"Mesa {self.numero}"
+
+    @property
+    def conta_aberta(self):
+        """Conta aberta/aguardando conta desta mesa, se houver."""
+        for conta in self.contas.all():
+            if conta.status in (ContaMesa.Status.ABERTA, ContaMesa.Status.AGUARDANDO_CONTA):
+                return conta
+        return None
+
+    @property
+    def status_salao(self):
+        conta = self.conta_aberta
+        if conta is None:
+            return "livre"
+        return "aguardando_conta" if conta.status == ContaMesa.Status.AGUARDANDO_CONTA else "ocupada"
+
+    @property
+    def status_salao_rotulo(self):
+        return {"livre": "Livre", "ocupada": "Ocupada",
+                "aguardando_conta": "Aguardando conta"}[self.status_salao]
+
+
+class ContaMesa(models.Model):
+    """Conta de uma mesa do salão, da abertura ao fechamento/pagamento."""
+
+    class Status(models.TextChoices):
+        ABERTA = "aberta", "Aberta"
+        AGUARDANDO_CONTA = "aguardando_conta", "Aguardando conta"
+        FECHADA = "fechada", "Fechada (paga)"
+        CANCELADA = "cancelada", "Cancelada"
+
+    class Pagamento(models.TextChoices):
+        PIX = "pix", "Pix"
+        CARTAO = "cartao", "Cartão"
+        DINHEIRO = "dinheiro", "Dinheiro"
+        MESA = "mesa", "Na conta da mesa"
+
+    mesa = models.ForeignKey(Mesa, on_delete=models.PROTECT, related_name="contas")
+    cliente_nome = models.CharField("Nome do cliente (opcional)", max_length=120, blank=True)
+    numero_pessoas = models.PositiveIntegerField("Número de pessoas", default=2)
+    garcom = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="contas_atendidas", verbose_name="Garçom responsável")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ABERTA)
+    aberta_em = models.DateTimeField(default=timezone.now, db_index=True)
+    fechada_em = models.DateTimeField(null=True, blank=True, db_index=True)
+    incluir_taxa_servico = models.BooleanField("Incluir taxa de serviço", default=True)
+    taxa_servico_percentual = models.DecimalField(
+        "Taxa de serviço (%)", max_digits=5, decimal_places=2, default=Decimal("10.00"))
+    desconto = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    forma_pagamento = models.CharField(
+        max_length=10, choices=Pagamento.choices, blank=True)
+    valor_recebido = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    troco = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    total = models.DecimalField("Total fechado", max_digits=10, decimal_places=2, default=0)
+    observacao = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-aberta_em"]
+        verbose_name = "Conta de mesa"
+        verbose_name_plural = "Contas de mesa"
+        constraints = [
+            # Uma mesa só pode ter uma conta aberta por vez.
+            models.UniqueConstraint(
+                fields=["mesa"],
+                condition=models.Q(status__in=["aberta", "aguardando_conta"]),
+                name="uma_conta_aberta_por_mesa"),
+        ]
+
+    def __str__(self):
+        return f"Conta #{self.pk} — Mesa {self.mesa.numero} ({self.get_status_display()})"
+
+    @property
+    def esta_aberta(self):
+        return self.status in (self.Status.ABERTA, self.Status.AGUARDANDO_CONTA)
+
+    @property
+    def subtotal(self):
+        """Soma dos pedidos da mesa (sem os cancelados)."""
+        total = Decimal("0.00")
+        for pedido in self.pedidos.all():
+            if pedido.status != Pedido.Status.CANCELADO:
+                total += pedido.total
+        return moeda(total)
+
+    def calcular(self, incluir_taxa=None, desconto=None):
+        """Retorna (subtotal, valor_taxa, desconto_aplicado, total)."""
+        subtotal = self.subtotal
+        if incluir_taxa is None:
+            incluir_taxa = self.incluir_taxa_servico
+        if desconto is None:
+            desconto = self.desconto
+        desconto = min(max(Decimal(desconto), Decimal("0.00")), subtotal)
+        taxa = moeda(subtotal * self.taxa_servico_percentual / Decimal(100)) \
+            if incluir_taxa else Decimal("0.00")
+        total = moeda(max(subtotal + taxa - desconto, Decimal("0.00")))
+        return subtotal, taxa, moeda(desconto), total
+
+    @property
+    def valor_taxa_servico(self):
+        return self.calcular()[1]
+
+    @property
+    def total_atual(self):
+        """Total da conta: o fechado, ou o calculado enquanto está aberta."""
+        if self.status == self.Status.FECHADA:
+            return self.total
+        return self.calcular()[3]
+
+
 class Pedido(models.Model):
     class Status(models.TextChoices):
         RECEBIDO = "recebido", "Pedido recebido (Novo)"
@@ -168,18 +323,37 @@ class Pedido(models.Model):
     class Modalidade(models.TextChoices):
         ENTREGA = "entrega", "Entrega"
         RETIRADA = "retirada", "Retirada no estabelecimento"
+        SALAO = "salao", "Salão (mesa)"
+
+    class Origem(models.TextChoices):
+        ENTREGA = "entrega", "Entrega"
+        RETIRADA = "retirada", "Retirada"
+        SALAO = "salao", "Salão"
 
     class Pagamento(models.TextChoices):
         PIX = "pix", "Pix"
         CARTAO = "cartao", "Cartão (na entrega/retirada)"
         DINHEIRO = "dinheiro", "Dinheiro"
+        MESA = "mesa", "Na conta da mesa"
 
-    # Ordem do fluxo (sem o cancelado).
+    # Ordem do fluxo (sem o cancelado). No salão/retirada não há
+    # "saiu_para_entrega": pronto -> entregue (servido na mesa).
     FLUXO = ["recebido", "em_preparacao", "pronto", "saiu_para_entrega", "entregue"]
+    FLUXO_SALAO = ["recebido", "em_preparacao", "pronto", "entregue"]
 
     cliente = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pedidos"
-    )
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pedidos",
+        null=True, blank=True,
+        help_text="Cliente do delivery/retirada. Pedido do salão fica sem cliente "
+                  "e é ligado à conta da mesa.")
+    origem = models.CharField(
+        max_length=10, choices=Origem.choices, default=Origem.ENTREGA, db_index=True)
+    conta = models.ForeignKey(
+        ContaMesa, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="pedidos", verbose_name="Conta da mesa (salão)")
+    garcom = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="pedidos_salao", verbose_name="Garçom (salão)")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.RECEBIDO)
     modalidade = models.CharField(max_length=10, choices=Modalidade.choices, default=Modalidade.ENTREGA)
     endereco_entrega = models.TextField(blank=True)
@@ -205,14 +379,45 @@ class Pedido(models.Model):
         return f"Pedido #{self.pk} — {self.get_status_display()}"
 
     @property
+    def eh_salao(self):
+        return self.origem == self.Origem.SALAO or self.modalidade == self.Modalidade.SALAO
+
+    @property
+    def rotulo_origem(self):
+        if self.eh_salao:
+            if self.conta_id:
+                return f"Salão · Mesa {self.conta.mesa.numero}"
+            return "Salão"
+        return "Entrega" if self.origem == self.Origem.ENTREGA else "Retirada"
+
+    @property
+    def status_rotulo(self):
+        if self.eh_salao and self.status == "entregue":
+            return "Servido na mesa (Concluído)"
+        if self.eh_salao and self.status == "pronto":
+            return "Pronto para servir"
+        return self.get_status_display()
+
+    @property
+    def nome_cliente(self):
+        if self.eh_salao:
+            if self.conta_id and self.conta.cliente_nome:
+                return self.conta.cliente_nome
+            return self.rotulo_origem
+        if self.cliente_id:
+            return self.cliente.first_name or self.cliente.username
+        return "Cliente"
+
+    @property
     def proximo_status(self):
-        """Próximo status do fluxo, respeitando retirada (pronto -> entregue)."""
+        """Próximo status do fluxo, respeitando retirada/salão (pronto -> entregue)."""
         if self.status in ("entregue", "cancelado"):
             return None
-        if self.status == "pronto" and self.modalidade == "retirada":
-            return "entregue"
-        idx = self.FLUXO.index(self.status)
-        return self.FLUXO[idx + 1] if idx + 1 < len(self.FLUXO) else None
+        fluxo = self.FLUXO_SALAO if (self.eh_salao or self.modalidade == "retirada") else self.FLUXO
+        if self.status not in fluxo:
+            return None
+        idx = fluxo.index(self.status)
+        return fluxo[idx + 1] if idx + 1 < len(fluxo) else None
 
     def avancar_status(self):
         proximo = self.proximo_status
