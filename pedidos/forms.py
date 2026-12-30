@@ -43,9 +43,20 @@ class PerfilForm(forms.ModelForm):
 
 
 class ProdutoForm(forms.ModelForm):
+    """Produto do painel. Pizza e batata exigem preço P, M e G (> 0);
+
+    os demais produtos usam só o preço único."""
+
+    # Para pizza/batata o preço de referência vem do tamanho M (clean()).
+    preco = forms.DecimalField(
+        label="Preço (único, ou tamanho M se pizza/batata)", required=False,
+        min_value=0, decimal_places=2,
+        widget=forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}))
+
     class Meta:
         model = Produto
-        fields = ["nome", "tipo", "categoria", "descricao", "preco", "preco_promocional",
+        fields = ["nome", "tipo", "categoria", "descricao", "preco",
+                  "preco_p", "preco_m", "preco_g", "preco_promocional",
                   "ativo", "destaque", "emoji", "imagem_url"]
         widgets = {
             "nome": forms.TextInput(attrs=CLASSE),
@@ -53,10 +64,48 @@ class ProdutoForm(forms.ModelForm):
             "categoria": forms.Select(attrs={"class": "form-select"}),
             "descricao": forms.Textarea(attrs={**CLASSE, "rows": 3}),
             "preco": forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}),
+            "preco_p": forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}),
+            "preco_m": forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}),
+            "preco_g": forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}),
             "preco_promocional": forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}),
             "emoji": forms.TextInput(attrs=CLASSE),
             "imagem_url": forms.URLInput(attrs=CLASSE),
         }
+        help_texts = {
+            "preco": "Preço único (bebida/acompanhamento). Para pizza/batata, "
+                     "preencha os preços P, M e G abaixo.",
+            "preco_p": "Só para pizza e batata.",
+            "preco_m": "Só para pizza e batata.",
+            "preco_g": "Só para pizza e batata.",
+            "preco_promocional": "Opcional. Para pizza/batata, vale para o tamanho M.",
+        }
+
+    def clean(self):
+        dados = super().clean()
+        tipo = dados.get("tipo")
+        if tipo in Produto.TIPOS_COM_TAMANHO:
+            for campo, rotulo in (("preco_p", "P"), ("preco_m", "M"), ("preco_g", "G")):
+                valor = dados.get(campo)
+                if valor is None or valor <= 0:
+                    self.add_error(
+                        campo,
+                        f"Informe o preço do tamanho {rotulo} (maior que zero) "
+                        "para pizza/batata.")
+            # O preço de referência acompanha o tamanho M.
+            if dados.get("preco_m"):
+                dados["preco"] = dados["preco_m"]
+            promo = dados.get("preco_promocional")
+            if promo and dados.get("preco_m") and promo >= dados["preco_m"]:
+                self.add_error(
+                    "preco_promocional",
+                    "O preço promocional precisa ser menor que o preço M.")
+        else:
+            preco = dados.get("preco")
+            if preco is None or preco <= 0:
+                self.add_error("preco", "Informe o preço (maior que zero).")
+            # Sem tamanhos: limpa os preços P/M/G para não confundir.
+            dados["preco_p"] = dados["preco_m"] = dados["preco_g"] = None
+        return dados
 
 
 class BordaForm(forms.ModelForm):

@@ -170,7 +170,8 @@ class CozinhaEAdminTest(BaseTest):
         # Criar produto pelo painel
         self.client.post(reverse("admin_crud_novo", args=["produtos"]), {
             "nome": "Pizza Nova", "tipo": "pizza", "descricao": "Teste",
-            "preco": "42.00", "ativo": "on", "emoji": "🍕",
+            "preco": "42.00", "preco_p": "32.00", "preco_m": "42.00",
+            "preco_g": "58.00", "ativo": "on", "emoji": "🍕",
         })
         self.assertTrue(Produto.objects.filter(nome="Pizza Nova").exists())
 
@@ -377,3 +378,137 @@ class SalaoMesasTest(BaseTest):
         self.assertEqual(dados["valor"], Decimal("119.00"))
         self.assertEqual(dados["valor_salao"], Decimal("69.00"))
         self.assertEqual(dados["qtd"], 2)
+
+
+class TamanhosPIconesTest(BaseTest):
+    """Tamanhos P/M/G de pizzas e batatas, edição de preços e ícones de mesa."""
+
+    def setUp(self):
+        super().setUp()
+        from .models import ContaMesa, Mesa, PerfilFuncionario
+        self.ContaMesa = ContaMesa
+        self.batata = Produto.objects.create(
+            nome="Batata Frita", tipo="batata", preco=Decimal("22.00"),
+            preco_p=Decimal("16.00"), preco_m=Decimal("22.00"),
+            preco_g=Decimal("29.00"), ativo=True, emoji="🍟")
+        grupo_garcom = Group.objects.create(name="Garçom")
+        self.garcom = User.objects.create_user(
+            "garcom", password="garcom123", first_name="Carlos Garçom")
+        self.garcom.groups.add(grupo_garcom)
+        PerfilFuncionario.objects.create(usuario=self.garcom, cargo="garcom")
+        self.mesas = [Mesa.objects.create(numero=n) for n in range(1, 13)]
+
+    def test_batata_g_no_carrinho_sem_borda(self):
+        # Batata G = 29,00; borda enviada por engano é ignorada.
+        self.client.post(reverse("carrinho_adicionar", args=[self.batata.pk]), {
+            "quantidade": 1, "tamanho": "G", "borda": self.borda.pk,
+            "adicionais": [self.adicional.pk]})
+        resposta = self.client.get(reverse("carrinho"))
+        self.assertContains(resposta, "Tamanho G")
+        self.assertContains(resposta, "29,00")
+        self.assertNotContains(resposta, "Catupiry")
+
+    def test_batata_tamanho_invalido_vira_m(self):
+        self.client.post(reverse("carrinho_adicionar", args=[self.batata.pk]),
+                         {"quantidade": 1, "tamanho": "X"})
+        resposta = self.client.get(reverse("carrinho"))
+        self.assertContains(resposta, "Tamanho M")
+        self.assertContains(resposta, "22,00")
+
+    def test_pizza_usa_preco_proprio_de_cada_tamanho(self):
+        self.pizza.preco_p = Decimal("31.00")
+        self.pizza.preco_m = Decimal("41.00")
+        self.pizza.preco_g = Decimal("59.00")
+        self.pizza.save()
+        self.client.post(reverse("carrinho_adicionar", args=[self.pizza.pk]),
+                         {"quantidade": 1, "tamanho": "P"})
+        resposta = self.client.get(reverse("carrinho"))
+        self.assertContains(resposta, "31,00")  # não é 75% de 40
+        # Cardápio mostra os três preços.
+        resposta = self.client.get(reverse("cardapio"))
+        self.assertContains(resposta, "59,00")
+        self.assertContains(resposta, "29,00")  # batata G
+
+    def test_admin_edita_precos_pmg_e_vale_no_pedido(self):
+        self.client.force_login(self.admin)
+        resposta = self.client.post(
+            reverse("admin_crud_editar", args=["produtos", self.batata.pk]), {
+                "nome": "Batata Frita", "tipo": "batata", "descricao": "Crocante",
+                "preco": "24.00", "preco_p": "18.00", "preco_m": "24.00",
+                "preco_g": "32.00", "ativo": "on", "emoji": "🍟"})
+        self.assertRedirects(resposta, reverse("admin_crud_lista", args=["produtos"]))
+        self.batata.refresh_from_db()
+        self.assertEqual(
+            (self.batata.preco_p, self.batata.preco_m, self.batata.preco_g),
+            (Decimal("18.00"), Decimal("24.00"), Decimal("32.00")))
+        # Lista do painel mostra os três preços.
+        resposta = self.client.get(reverse("admin_crud_lista", args=["produtos"]))
+        self.assertContains(resposta, "P R$ 18,00")
+        self.assertContains(resposta, "G R$ 32,00")
+        # Novo pedido do cliente já usa o preço editado.
+        self.client.logout()
+        self.client.post(reverse("carrinho_adicionar", args=[self.batata.pk]),
+                         {"quantidade": 1, "tamanho": "G"})
+        self.assertContains(self.client.get(reverse("carrinho")), "32,00")
+
+    def test_admin_nao_cadastra_batata_sem_preco_de_tamanho(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse("admin_crud_novo", args=["produtos"]), {
+            "nome": "Batata Rústica", "tipo": "batata", "descricao": "Teste",
+            "preco_p": "15.00", "preco_m": "20.00",  # falta o G
+            "ativo": "on", "emoji": "🍟"})
+        self.assertFalse(Produto.objects.filter(nome="Batata Rústica").exists())
+        self.client.post(reverse("admin_crud_novo", args=["produtos"]), {
+            "nome": "Batata Rústica", "tipo": "batata", "descricao": "Teste",
+            "preco_p": "15.00", "preco_m": "20.00", "preco_g": "27.00",
+            "ativo": "on", "emoji": "🍟"})
+        produto = Produto.objects.get(nome="Batata Rústica")
+        self.assertTrue(produto.tem_tamanhos)
+        self.assertEqual(produto.preco_por_tamanho("G"), Decimal("27.00"))
+
+    def test_garcom_lanca_batata_m_na_mesa_e_cozinha_ve_tamanho(self):
+        self.client.force_login(self.garcom)
+        self.client.post(reverse("mesa_detalhe", args=[self.mesas[0].pk]),
+                         {"cliente_nome": "Família Teste", "numero_pessoas": 3,
+                          "garcom": self.garcom.pk})
+        conta = self.ContaMesa.objects.get(mesa__numero=1, status="aberta")
+        self.client.post(reverse("conta_lancar", args=[conta.pk]), {
+            "acao": "adicionar", "produto": self.batata.pk, "quantidade": 2,
+            "tamanho": "M", "borda": self.borda.pk, "observacao": "bem crocante"})
+        self.client.post(reverse("conta_lancar", args=[conta.pk]), {"acao": "enviar"})
+        pedido = Pedido.objects.get(conta=conta)
+        item = pedido.itens.get()
+        self.assertEqual(item.tamanho, "M")
+        self.assertEqual(item.borda, "")  # batata não tem borda
+        self.assertEqual(pedido.total, Decimal("44.00"))  # 2 x 22,00
+        self.client.force_login(self.cozinha)
+        resposta = self.client.get(reverse("cozinha"))
+        self.assertContains(resposta, "Batata Frita")
+        self.assertContains(resposta, "Tamanho M")
+        resposta = self.client.get(reverse("imprimir_comanda", args=[pedido.pk]))
+        self.assertContains(resposta, "BATATA FRITA")
+        self.assertContains(resposta, "BATATA FRITA (M)")
+
+    def test_salao_mostra_icone_verde_livre_e_vermelho_ocupada(self):
+        self.ContaMesa.objects.create(
+            mesa=self.mesas[1], cliente_nome="Casal", numero_pessoas=2,
+            garcom=self.garcom, status="aberta")
+        self.client.force_login(self.garcom)
+        resposta = self.client.get(reverse("salao_mesas"))
+        self.assertContains(resposta, "mesa-icone-livre")
+        self.assertContains(resposta, "mesa-icone-ocupada")
+        self.assertContains(resposta, "<svg")
+        self.assertContains(resposta, "Verde: mesa livre")
+        self.assertContains(resposta, "Vermelha: mesa ocupada")
+        # Painel também mostra os ícones.
+        self.client.force_login(self.admin)
+        resposta = self.client.get(reverse("admin_mesas"))
+        self.assertContains(resposta, "mesa-icone-ocupada")
+
+    def test_permissoes_intactas(self):
+        self.client.force_login(self.cliente)
+        self.assertEqual(self.client.get(reverse("salao_mesas")).status_code, 302)
+        self.client.force_login(self.garcom)
+        self.assertEqual(
+            self.client.get(reverse("admin_crud_lista", args=["produtos"])).status_code,
+            302)

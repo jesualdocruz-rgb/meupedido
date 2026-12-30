@@ -28,12 +28,17 @@ class Categoria(models.Model):
 class Produto(models.Model):
     class Tipo(models.TextChoices):
         PIZZA = "pizza", "Pizza"
+        BATATA = "batata", "Batata"
         BEBIDA = "bebida", "Bebida"
         ACOMPANHAMENTO = "acompanhamento", "Acompanhamento"
 
-    # Multiplicadores de preço por tamanho (preço base = tamanho M).
+    # Pizzas e batatas são vendidas nos tamanhos P, M e G, cada um com
+    # preço próprio editável no painel (preco_p / preco_m / preco_g).
+    # Os multiplicadores só servem para derivar preços na migração/seed
+    # de produtos antigos (preço atual = tamanho M).
     MULTIPLICADORES = {"P": Decimal("0.75"), "M": Decimal("1.00"), "G": Decimal("1.40")}
     TAMANHOS = [("P", "Pequena (P)"), ("M", "Média (M)"), ("G", "Grande (G)")]
+    TIPOS_COM_TAMANHO = (Tipo.PIZZA, Tipo.BATATA)
 
     categoria = models.ForeignKey(
         Categoria, on_delete=models.PROTECT, related_name="produtos", null=True, blank=True
@@ -41,7 +46,14 @@ class Produto(models.Model):
     nome = models.CharField(max_length=120)
     tipo = models.CharField(max_length=20, choices=Tipo.choices, default=Tipo.PIZZA)
     descricao = models.TextField(blank=True)
-    preco = models.DecimalField("Preço (tamanho M, se pizza)", max_digits=8, decimal_places=2)
+    preco = models.DecimalField(
+        "Preço (único, ou tamanho M se pizza/batata)", max_digits=8, decimal_places=2)
+    preco_p = models.DecimalField(
+        "Preço P (pizza/batata)", max_digits=8, decimal_places=2, null=True, blank=True)
+    preco_m = models.DecimalField(
+        "Preço M (pizza/batata)", max_digits=8, decimal_places=2, null=True, blank=True)
+    preco_g = models.DecimalField(
+        "Preço G (pizza/batata)", max_digits=8, decimal_places=2, null=True, blank=True)
     preco_promocional = models.DecimalField(
         "Preço promocional (opcional)", max_digits=8, decimal_places=2, null=True, blank=True
     )
@@ -59,18 +71,53 @@ class Produto(models.Model):
         return self.nome
 
     @property
+    def tem_tamanhos(self):
+        """Pizza e batata têm tamanhos P/M/G; os demais, preço único."""
+        return self.tipo in self.TIPOS_COM_TAMANHO
+
+    @property
+    def eh_pizza(self):
+        return self.tipo == self.Tipo.PIZZA
+
+    @property
     def preco_atual(self):
-        if self.preco_promocional and self.preco_promocional < self.preco:
+        """Preço de referência (tamanho M, se tiver tamanhos)."""
+        base = self.preco_m if (self.tem_tamanhos and self.preco_m) else self.preco
+        if self.preco_promocional and self.preco_promocional < base:
             return self.preco_promocional
-        return self.preco
+        return base
 
     @property
     def em_promocao(self):
-        return bool(self.preco_promocional and self.preco_promocional < self.preco)
+        base = self.preco_m if (self.tem_tamanhos and self.preco_m) else self.preco
+        return bool(self.preco_promocional and self.preco_promocional < base)
 
     def preco_por_tamanho(self, tamanho="M"):
-        mult = self.MULTIPLICADORES.get(tamanho, Decimal("1.00"))
-        return moeda(self.preco_atual * mult)
+        """Preço próprio de cada tamanho, editável no painel.
+
+        Se algum preço de tamanho ainda não foi preenchido (produto
+        antigo), deriva do preço atual pelos multiplicadores padrão.
+        O preço promocional, quando existe, vale para o tamanho M.
+        """
+        tamanho = tamanho if tamanho in self.MULTIPLICADORES else "M"
+        campo = {"P": self.preco_p, "M": self.preco_m, "G": self.preco_g}[tamanho]
+        if campo:
+            if tamanho == "M" and self.preco_promocional \
+                    and self.preco_promocional < campo:
+                return moeda(self.preco_promocional)
+            return moeda(campo)
+        return moeda(self.preco_atual * self.MULTIPLICADORES[tamanho])
+
+    @property
+    def precos_tamanhos(self):
+        """[("P", "Pequena (P)", Decimal), ...] para exibir no cardápio."""
+        return [(codigo, rotulo, self.preco_por_tamanho(codigo))
+                for codigo, rotulo in self.TAMANHOS]
+
+    @property
+    def precos_tamanhos_texto(self):
+        return " • ".join(f"{c} R$ {str(p).replace(chr(46), chr(44))}"
+                          for c, _r, p in self.precos_tamanhos)
 
 
 class Borda(models.Model):

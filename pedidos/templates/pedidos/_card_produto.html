@@ -3,9 +3,13 @@
   {% else %}<div class="emoji">{{ p.emoji }}</div>{% endif %}
   <h3>{{ p.nome }} {% if p.em_promocao %}<span class="selo">PROMOÇÃO</span>{% endif %}</h3>
   <p>{{ p.descricao|truncatechars:110 }}</p>
+  {% if p.tem_tamanhos %}
+  <p class="precos-tamanhos">{% for codigo, rotulo, preco in p.precos_tamanhos %}<span><strong>{{ codigo }}</strong> R$ {{ preco }}</span>{% endfor %}
+     {% if p.em_promocao %}<span class="selo">M em promoção</span>{% endif %}</p>
+  {% else %}
   <p>{% if p.em_promocao %}<span class="preco-antigo">R$ {{ p.preco }}</span>{% endif %}
-     <span class="preco">R$ {{ p.preco_atual }}</span>
-     {% if p.tipo == "pizza" %}<small>(tamanho M)</small>{% endif %}</p>
+     <span class="preco">R$ {{ p.preco_atual }}</span></p>
+  {% endif %}
   <a class="btn" href="{% url 'produto_detalhe' p.pk %}">
-    {% if p.tipo == "pizza" %}Montar minha pizza{% else %}Adicionar{% endif %}</a>
+    {% if p.tipo == "pizza" %}Montar minha pizza{% elif p.tem_tamanhos %}Escolher tamanho{% else %}Adicionar{% endif %}</a>
 </article>

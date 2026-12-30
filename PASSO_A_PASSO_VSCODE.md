@@ -86,7 +86,8 @@ python manage.py migrate
 python manage.py seed
 ```
 
-Cria pizzas, bebidas, acompanhamentos, bordas, adicionais, cupons
+Cria pizzas e batatas (tamanhos P, M e G com preço próprio), bebidas,
+acompanhamentos, bordas, adicionais, cupons
 (`BEMVINDO10`, `PIZZA20`), as **12 mesas do salão**, os usuários de
 demonstração (admin, garçom, cozinha, caixa e cliente), pedidos de exemplo
 e mesas de exemplo (mesa 3 ocupada e mesa 7 aguardando conta).
@@ -94,9 +95,12 @@ Pode rodar de novo sem duplicar.
 
 > **Atualizando uma cópia antiga?** Não apague o `db.sqlite3`. Substitua os
 > arquivos do projeto e rode `python manage.py migrate` e depois
-> `python manage.py seed`: as tabelas de mesas/contas/funcionários são
-> criadas **sem apagar seus pedidos**, e os logins `garcom` e `caixa`
-> passam a existir.
+> `python manage.py seed`: mesas/contas/funcionários e os **preços P, M e
+> G das pizzas e batatas** são criados **sem apagar seus pedidos**, e os
+> logins `garcom` e `caixa` passam a existir. Para mudar o preço de um
+> tamanho, entre como `admin` em **Painel → Produtos → Editar** e altere
+> **Preço P / Preço M / Preço G**. No salão, o ícone da mesa fica
+> **verde quando livre** e **vermelho quando ocupada**.
 
 ## 10. (Opcional) Criar seu próprio usuário administrador
 
@@ -192,5 +196,5 @@ python manage.py test
 ```
 
 Roda a suíte de testes do projeto (cardápio, carrinho, cupom, checkout,
-permissões, cozinha, painel, garçom/mesas, funcionários, impressão e
-relatórios).
+permissões, cozinha, painel, garçom/mesas, funcionários, impressão,
+relatórios, tamanhos P/M/G de pizzas e batatas e ícones de mesa).

@@ -3,18 +3,21 @@
   <div class="emoji">{{ p.emoji }}</div>
   <h3>{{ p.nome }}</h3>
   <p>{{ p.descricao|truncatechars:90 }}</p>
-  <p><span class="preco">R$ {{ p.preco_atual }}</span>{% if p.tipo == "pizza" %} <small>(M)</small>{% endif %}</p>
+  {% if p.tem_tamanhos %}<p class="precos-tamanhos">{% for codigo, rotulo, preco in p.precos_tamanhos %}<span><strong>{{ codigo }}</strong> R$ {{ preco }}</span>{% endfor %}</p>
+  {% else %}<p><span class="preco">R$ {{ p.preco_atual }}</span></p>{% endif %}
   <form method="post">
     {% csrf_token %}
     <input type="hidden" name="acao" value="adicionar">
     <input type="hidden" name="produto" value="{{ p.pk }}">
-    {% if p.tipo == "pizza" %}
+    {% if p.tem_tamanhos %}
     <label>Tamanho
       <select class="form-select" name="tamanho">
-        {% for codigo, rotulo in tamanhos %}
-        <option value="{{ codigo }}" {% if codigo == "M" %}selected{% endif %}>{{ rotulo }}</option>
+        {% for codigo, rotulo, preco in p.precos_tamanhos %}
+        <option value="{{ codigo }}" {% if codigo == "M" %}selected{% endif %}>{{ rotulo }} — R$ {{ preco }}</option>
         {% endfor %}
       </select></label>
+    {% endif %}
+    {% if p.tipo == "pizza" %}
     <label>Borda recheada
       <select class="form-select" name="borda">
         <option value="">Sem borda</option>

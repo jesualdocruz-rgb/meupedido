@@ -11,7 +11,8 @@ class CategoriaAdmin(admin.ModelAdmin):
 
 @admin.register(Produto)
 class ProdutoAdmin(admin.ModelAdmin):
-    list_display = ["nome", "tipo", "categoria", "preco", "preco_promocional", "ativo", "destaque"]
+    list_display = ["nome", "tipo", "categoria", "preco", "preco_p", "preco_m", "preco_g",
+                    "preco_promocional", "ativo", "destaque"]
     list_filter = ["tipo", "ativo", "categoria"]
     search_fields = ["nome"]
 

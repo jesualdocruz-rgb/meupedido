@@ -1,0 +1,12 @@
+{# Ícone de mesa do salão: verde = livre, vermelha = ocupada, amarela = aguardando conta. #}
+<span class="mesa-icone mesa-icone-{{ mesa.status_salao }}" role="img"
+      aria-label="Mesa {{ mesa.numero }} — {{ mesa.status_salao_rotulo }}">
+  <svg viewBox="0 0 120 90" aria-hidden="true" focusable="false">
+    <rect class="cadeira" x="45" y="2" width="30" height="14" rx="6"></rect>
+    <rect class="cadeira" x="45" y="74" width="30" height="14" rx="6"></rect>
+    <rect class="cadeira" x="2" y="32" width="14" height="26" rx="6"></rect>
+    <rect class="cadeira" x="104" y="32" width="14" height="26" rx="6"></rect>
+    <rect class="tampo" x="28" y="22" width="64" height="46" rx="10"></rect>
+    <text x="60" y="54" text-anchor="middle">{{ mesa.numero }}</text>
+  </svg>
+</span>

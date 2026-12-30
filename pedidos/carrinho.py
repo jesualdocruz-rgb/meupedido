@@ -11,14 +11,23 @@ def _itens_sessao(request):
     return request.session.setdefault("carrinho", [])
 
 
+def tamanho_valido(produto, tamanho):
+    """Pizza/batata: P, M ou G (padrão M). Demais produtos: sem tamanho."""
+    if not produto.tem_tamanhos:
+        return ""
+    return tamanho if tamanho in ("P", "M", "G") else "M"
+
+
 def adicionar(request, produto, quantidade=1, tamanho="", borda_id=None, adicional_ids=None, observacao=""):
+    eh_pizza = produto.tipo == Produto.Tipo.PIZZA
     item = {
         "chave": uuid.uuid4().hex[:12],
         "produto_id": produto.pk,
         "quantidade": max(1, int(quantidade)),
-        "tamanho": tamanho if produto.tipo == Produto.Tipo.PIZZA else "",
-        "borda_id": int(borda_id) if borda_id else None,
-        "adicional_ids": [int(i) for i in (adicional_ids or [])],
+        "tamanho": tamanho_valido(produto, tamanho),
+        # Borda e adicionais são só da pizza (batata não pede borda).
+        "borda_id": int(borda_id) if (borda_id and eh_pizza) else None,
+        "adicional_ids": [int(i) for i in (adicional_ids or [])] if eh_pizza else [],
         "observacao": (observacao or "")[:200],
     }
     itens = _itens_sessao(request)
@@ -50,14 +59,15 @@ def limpar(request):
 
 def preco_unitario(produto, tamanho="", borda=None, adicionais=()):
     """Preço calculado no servidor a partir do banco (nunca do navegador)."""
-    if produto.tipo == Produto.Tipo.PIZZA:
-        total = produto.preco_por_tamanho(tamanho or "M")
+    if produto.tem_tamanhos:
+        total = produto.preco_por_tamanho(tamanho_valido(produto, tamanho))
     else:
         total = moeda(produto.preco_atual)
-    if borda:
-        total += borda.preco
-    for adicional in adicionais:
-        total += adicional.preco
+    if produto.tipo == Produto.Tipo.PIZZA:
+        if borda:
+            total += borda.preco
+        for adicional in adicionais:
+            total += adicional.preco
     return moeda(total)
 
 

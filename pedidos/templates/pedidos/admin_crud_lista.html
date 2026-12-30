@@ -10,7 +10,9 @@
   <tr>
     <td><strong>{% if obj.emoji %}{{ obj.emoji }} {% endif %}{% if obj.nome %}{{ obj.nome }}{% else %}{{ obj.codigo }}{% endif %}</strong></td>
     <td>
-      {% if recurso == "produtos" %}{{ obj.get_tipo_display }} • R$ {{ obj.preco }}
+      {% if recurso == "produtos" %}{{ obj.get_tipo_display }} •
+        {% if obj.tem_tamanhos %}{{ obj.precos_tamanhos_texto }}
+        {% else %}R$ {{ obj.preco }}{% endif %}
         {% if obj.em_promocao %}• <span class="selo">Promo R$ {{ obj.preco_promocional }}</span>{% endif %}
         {% if obj.destaque %}• ⭐ destaque{% endif %}
       {% elif recurso == "cupons" %}{{ obj.percentual }}% de desconto

@@ -4,9 +4,11 @@
 <h1>🍽️ Salão — mesas</h1>
 <p>{{ ocupadas }} mesa(s) ocupada(s){% if aguardando %} • {{ aguardando }} aguardando conta{% endif %}.
    Toque em uma mesa livre para abrir, ou em uma ocupada para atender.</p>
+{% include "pedidos/_mesa_legenda.html" %}
 <div class="grade-mesas">
   {% for mesa in mesas %}
   <a class="mesa mesa-{{ mesa.status_salao }}" href="{% url 'mesa_detalhe' mesa.pk %}">
+    {% include "pedidos/_mesa_icone.html" %}
     <div class="mesa-numero">Mesa {{ mesa.numero }}</div>
     <div class="mesa-status">{{ mesa.status_salao_rotulo }}</div>
     {% with conta=mesa.conta_aberta %}

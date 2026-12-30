@@ -46,9 +46,12 @@ altere a `SECRET_KEY` em `meupedido/settings.py` (ou via variável de ambiente).
 ### Área do cliente
 - Cadastro, login/logout e perfil com endereço de entrega;
 - Página inicial com promoções e destaques;
-- Cardápio digital (pizzas, bebidas e acompanhamentos) com busca e filtro;
-- Pizza com tamanho **P/M/G** (P = 75% e G = 140% do preço M), borda recheada,
-  ingredientes adicionais e observação — preço calculado no servidor;
+- Cardápio digital (pizzas, batatas, bebidas e acompanhamentos) com busca e filtro;
+- **Pizzas e batatas com tamanhos P, M e G**, cada tamanho com **preço
+  próprio editável no painel** (ex.: Batata Frita P R$ 16,00 • M R$ 22,00
+  • G R$ 29,00; Batata com Cheddar e Bacon P R$ 19,00 • M R$ 26,00 •
+  G R$ 34,00). Pizza ainda tem borda recheada, ingredientes adicionais e
+  observação; batata não pede borda. Preço calculado no servidor;
 - Carrinho: adicionar, alterar quantidade, remover, subtotal, taxa de entrega
   (R$ 7,00) e desconto;
 - Cupons de desconto (aplicar/remover, com validação);
@@ -56,14 +59,17 @@ altere a `SECRET_KEY` em `meupedido/settings.py` (ou via variável de ambiente).
 - Acompanhamento do status em tempo real (atualiza sozinho) e histórico de pedidos.
 
 ### Salão — garçom e mesas (`/salao/`, garçom, caixa e admin)
-- Mapa com **12 mesas**: livre, ocupada e aguardando conta, com cliente,
-  garçom, tempo de abertura e consumo atual;
+- Mapa com **12 mesas com ícone de mesa** (tampo e cadeiras, número no
+  centro): **verde = livre**, **vermelha = ocupada** e amarela =
+  aguardando conta, com legenda, cliente, garçom, tempo de abertura e
+  consumo atual;
 - **Abertura de mesa** (nome do cliente opcional, número de pessoas e
   garçom responsável) e **fechamento** só com pagamento registrado
   (Pix, cartão ou dinheiro com troco calculado), taxa de serviço de
   **10% opcional** e desconto opcional;
-- Garçom **lança pedidos na mesa** pelo cardápio (pizza P/M/G, borda,
-  adicionais, observação; bebidas e acompanhamentos), com preço recalculado
+- Garçom **lança pedidos na mesa** pelo cardápio (pizza e batata P/M/G,
+  borda e adicionais na pizza, observação; bebidas e acompanhamentos),
+  com preço recalculado
   no servidor; vários pedidos por mesa, somando na conta;
 - Pedido do salão entra na cozinha como **“Salão · Mesa X”**, com o garçom;
   status: recebido → em preparação → pronto para servir → servido na mesa;
@@ -88,7 +94,11 @@ altere a `SECRET_KEY` em `meupedido/settings.py` (ou via variável de ambiente).
   com nome, cargo (garçom, cozinha, caixa, administrador), usuário e senha;
   usuário duplicado é barrado e funcionário desativado não entra;
 - **Mesas/Salão**: mapa, contas abertas e fechadas, com impressão da conta;
-- CRUD completo de produtos, bordas, adicionais e cupons (só admin);
+- CRUD completo de produtos, bordas, adicionais e cupons (só admin).
+  Em **Painel → Produtos → Editar**, pizza e batata têm os campos
+  **Preço P, Preço M e Preço G** (obrigatórios, maiores que zero); a lista
+  de produtos mostra os três preços e o novo preço vale já no próximo
+  pedido do cliente e do garçom. Bebida/acompanhamento usa preço único;
 - Gerenciamento de pedidos (detalhe, origem/mesa, status, entregador,
   impressão da comanda) e clientes cadastrados;
 - Controle de entregas (prontos e a caminho, com endereço);
@@ -133,16 +143,18 @@ MeuPedido/
 
 ## Atualizando uma cópia antiga do projeto
 
-Se você já tinha o Meu Pedido rodando e baixou a versão nova (com garçom e
-mesas), **não apague seu banco**: substitua os arquivos do projeto e rode:
+Se você já tinha o Meu Pedido rodando e baixou a versão nova, **não apague
+seu banco**: substitua os arquivos do projeto e rode:
 
 ```bash
-python manage.py migrate   # cria mesas/contas/funcionários sem apagar pedidos
-python manage.py seed      # cria as 12 mesas e os logins garcom/caixa
+python manage.py migrate   # cria mesas/contas/funcionários e os preços P/M/G
+python manage.py seed      # mesas, logins garcom/caixa e a nova batata
 ```
 
-Os pedidos antigos são mantidos e ganham a origem (entrega/retirada)
-automaticamente. O seed pode rodar de novo sem duplicar nada.
+Os pedidos antigos são mantidos. Pizzas e batatas antigas ganham preço
+P, M e G automaticamente (o preço atual vira o M; P = 75% e G = 140%),
+e depois é só editar cada tamanho em **Painel → Produtos**. O seed pode
+rodar de novo sem duplicar nada e sem apagar preços que você editou.
 
 ## Comandos úteis
 

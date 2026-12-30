@@ -638,13 +638,16 @@ def conta_lancar(request, pk):
                 quantidade = max(1, min(99, int(request.POST.get("quantidade", 1))))
             except ValueError:
                 quantidade = 1
+            eh_pizza = produto.tipo == Produto.Tipo.PIZZA
             itens.append({
                 "chave": uuid.uuid4().hex[:12], "produto_id": produto.pk,
                 "quantidade": quantidade,
-                "tamanho": request.POST.get("tamanho", "M")
-                           if produto.tipo == Produto.Tipo.PIZZA else "",
-                "borda_id": int(request.POST["borda"]) if request.POST.get("borda") else None,
-                "adicional_ids": [int(i) for i in request.POST.getlist("adicionais")],
+                "tamanho": carrinho.tamanho_valido(
+                    produto, request.POST.get("tamanho", "M")),
+                "borda_id": int(request.POST["borda"])
+                            if (eh_pizza and request.POST.get("borda")) else None,
+                "adicional_ids": [int(i) for i in request.POST.getlist("adicionais")]
+                                 if eh_pizza else [],
                 "observacao": request.POST.get("observacao", "")[:200],
             })
             request.session[chave] = itens
@@ -691,6 +694,7 @@ def conta_lancar(request, pk):
     return render(request, "pedidos/conta_lancar.html", {
         "conta": conta, "linhas": linhas, "subtotal": subtotal,
         "pizzas": [p for p in produtos if p.tipo == "pizza"],
+        "batatas": [p for p in produtos if p.tipo == "batata"],
         "bebidas": [p for p in produtos if p.tipo == "bebida"],
         "acompanhamentos": [p for p in produtos if p.tipo == "acompanhamento"],
         "bordas": Borda.objects.filter(ativo=True),

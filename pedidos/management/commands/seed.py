@@ -16,16 +16,22 @@ from pedidos.models import (
 )
 
 PIZZAS = [
-    # nome, descrição, preço M, preço promocional, destaque
-    ("Calabresa", "Molho de tomate, muçarela, calabresa fatiada e cebola.", "45.00", "39.90", True),
-    ("Muçarela", "Molho de tomate, muçarela, tomate e orégano.", "40.00", None, True),
-    ("Portuguesa", "Muçarela, presunto, ovo, cebola, pimentão e azeitona.", "52.00", None, True),
-    ("Frango com Catupiry", "Frango desfiado, catupiry original e muçarela.", "55.00", "47.90", True),
-    ("Quatro Queijos", "Muçarela, provolone, parmesão e gorgonzola.", "58.00", None, False),
-    ("Marguerita", "Molho de tomate, muçarela de búfala, manjericão fresco.", "48.00", None, False),
-    ("Pepperoni", "Muçarela e pepperoni crocante.", "57.00", None, True),
-    ("Vegetariana", "Muçarela, brócolis, milho, champignon, pimentão e cebola.", "46.00", None, False),
-    ("Chocolate com Morango", "Pizza doce de chocolate ao leite com morangos frescos.", "44.00", "37.90", False),
+    # nome, descrição, (preço P, preço M, preço G), preço promocional do M, destaque
+    ("Calabresa", "Molho de tomate, muçarela, calabresa fatiada e cebola.", ("29.90", "45.00", "55.90"), '39.90', True),
+    ("Muçarela", "Molho de tomate, muçarela, tomate e orégano.", ("30.00", "40.00", "56.00"), None, True),
+    ("Portuguesa", "Muçarela, presunto, ovo, cebola, pimentão e azeitona.", ("39.00", "52.00", "72.80"), None, True),
+    ("Frango com Catupiry", "Frango desfiado, catupiry original e muçarela.", ("35.90", "55.00", "67.10"), '47.90', True),
+    ("Quatro Queijos", "Muçarela, provolone, parmesão e gorgonzola.", ("43.50", "58.00", "81.20"), None, False),
+    ("Marguerita", "Molho de tomate, muçarela de búfala, manjericão fresco.", ("36.00", "48.00", "67.20"), None, False),
+    ("Pepperoni", "Muçarela e pepperoni crocante.", ("42.80", "57.00", "79.80"), None, True),
+    ("Vegetariana", "Muçarela, brócolis, milho, champignon, pimentão e cebola.", ("34.50", "46.00", "64.40"), None, False),
+    ("Chocolate com Morango", "Pizza doce de chocolate ao leite com morangos frescos.", ("28.40", "44.00", "53.10"), '37.90', False),
+]
+BATATAS = [
+    # nome, descrição, (preço P, preço M, preço G), emoji
+    ("Batata Frita", "Porção de batata frita crocante com sal.", ("16.00", "22.00", "29.00"), "🍟"),
+    ("Batata com Cheddar e Bacon", "Batata frita coberta com cheddar cremoso e bacon crocante.",
+     ("19.00", "26.00", "34.00"), "🍟"),
 ]
 BEBIDAS = [
     ("Coca-Cola 2L", "Refrigerante Coca-Cola garrafa de 2 litros.", "14.00", "🥤"),
@@ -35,7 +41,6 @@ BEBIDAS = [
     ("Coca-Cola Lata 350ml", "Refrigerante Coca-Cola lata.", "6.00", "🥤"),
 ]
 ACOMPANHAMENTOS = [
-    ("Batata Frita", "Porção de batata frita crocante com sal.", "22.00", "🍟"),
     ("Pão de Alho", "Pão de alho gratinado com queijo (4 unidades).", "16.00", "🧄"),
     ("Frango a Passarinho", "Porção de frango a passarinho temperado.", "32.00", "🍗"),
     ("Salada Caesar", "Alface, croutons, parmesão e molho caesar.", "24.00", "🥗"),
@@ -56,31 +61,63 @@ CUPONS = [("BEMVINDO10", 10), ("PIZZA20", 20), ("FRETE5", 5)]
 class Command(BaseCommand):
     help = "Cria cardápio, cupons, usuários de demonstração e pedidos de exemplo."
 
+    def _salvar_produto(self, nome, defaults, precos_tamanho=None):
+        """Cria o produto de exemplo sem apagar preços editados no painel.
+
+        Se o produto já existe, atualiza descrição/tipo/categoria e só
+        completa os preços P/M/G que ainda estiverem vazios.
+        """
+        produto, criado = Produto.objects.get_or_create(nome=nome, defaults=defaults)
+        if criado:
+            return produto
+        for campo in ("categoria", "tipo", "descricao", "emoji", "ativo", "destaque"):
+            if campo in defaults:
+                setattr(produto, campo, defaults[campo])
+        if precos_tamanho:
+            for campo, valor in zip(("preco_p", "preco_m", "preco_g"), precos_tamanho):
+                if getattr(produto, campo) is None:
+                    setattr(produto, campo, Decimal(valor))
+            if produto.preco_m:
+                produto.preco = produto.preco_m
+        produto.save()
+        return produto
+
     def handle(self, *args, **options):
         cat_pizzas, _ = Categoria.objects.get_or_create(nome="Pizzas", defaults={"ordem": 1})
-        cat_bebidas, _ = Categoria.objects.get_or_create(nome="Bebidas", defaults={"ordem": 2})
-        cat_acomp, _ = Categoria.objects.get_or_create(nome="Acompanhamentos", defaults={"ordem": 3})
+        cat_batatas, _ = Categoria.objects.get_or_create(nome="Batatas", defaults={"ordem": 2})
+        cat_bebidas, _ = Categoria.objects.get_or_create(nome="Bebidas", defaults={"ordem": 3})
+        cat_acomp, _ = Categoria.objects.get_or_create(nome="Acompanhamentos", defaults={"ordem": 4})
+        for categoria, ordem in ((cat_pizzas, 1), (cat_batatas, 2),
+                                 (cat_bebidas, 3), (cat_acomp, 4)):
+            if categoria.ordem != ordem:
+                categoria.ordem = ordem
+                categoria.save(update_fields=["ordem"])
 
-        for nome, desc, preco, promo, destaque in PIZZAS:
-            Produto.objects.update_or_create(
-                nome=nome, defaults={
-                    "categoria": cat_pizzas, "tipo": Produto.Tipo.PIZZA, "descricao": desc,
-                    "preco": Decimal(preco),
-                    "preco_promocional": Decimal(promo) if promo else None,
-                    "ativo": True, "destaque": destaque, "emoji": "🍕",
-                })
+        for nome, desc, (preco_p, preco_m, preco_g), promo, destaque in PIZZAS:
+            self._salvar_produto(nome, {
+                "categoria": cat_pizzas, "tipo": Produto.Tipo.PIZZA, "descricao": desc,
+                "preco": Decimal(preco_m), "preco_p": Decimal(preco_p),
+                "preco_m": Decimal(preco_m), "preco_g": Decimal(preco_g),
+                "preco_promocional": Decimal(promo) if promo else None,
+                "ativo": True, "destaque": destaque, "emoji": "🍕",
+            }, precos_tamanho=(preco_p, preco_m, preco_g))
+        for nome, desc, (preco_p, preco_m, preco_g), emoji in BATATAS:
+            self._salvar_produto(nome, {
+                "categoria": cat_batatas, "tipo": Produto.Tipo.BATATA, "descricao": desc,
+                "preco": Decimal(preco_m), "preco_p": Decimal(preco_p),
+                "preco_m": Decimal(preco_m), "preco_g": Decimal(preco_g),
+                "ativo": True, "emoji": emoji,
+            }, precos_tamanho=(preco_p, preco_m, preco_g))
         for nome, desc, preco, emoji in BEBIDAS:
-            Produto.objects.update_or_create(
-                nome=nome, defaults={
-                    "categoria": cat_bebidas, "tipo": Produto.Tipo.BEBIDA, "descricao": desc,
-                    "preco": Decimal(preco), "ativo": True, "emoji": emoji,
-                })
+            self._salvar_produto(nome, {
+                "categoria": cat_bebidas, "tipo": Produto.Tipo.BEBIDA, "descricao": desc,
+                "preco": Decimal(preco), "ativo": True, "emoji": emoji,
+            })
         for nome, desc, preco, emoji in ACOMPANHAMENTOS:
-            Produto.objects.update_or_create(
-                nome=nome, defaults={
-                    "categoria": cat_acomp, "tipo": Produto.Tipo.ACOMPANHAMENTO,
-                    "descricao": desc, "preco": Decimal(preco), "ativo": True, "emoji": emoji,
-                })
+            self._salvar_produto(nome, {
+                "categoria": cat_acomp, "tipo": Produto.Tipo.ACOMPANHAMENTO,
+                "descricao": desc, "preco": Decimal(preco), "ativo": True, "emoji": emoji,
+            })
         for nome, preco in BORDAS:
             Borda.objects.update_or_create(nome=nome, defaults={"preco": Decimal(preco), "ativo": True})
         for nome, preco in ADICIONAIS:
@@ -155,7 +192,7 @@ class Command(BaseCommand):
         for nome, tamanho, borda_nome, qtd in itens:
             produto = Produto.objects.get(nome=nome)
             borda = Borda.objects.filter(nome=borda_nome).first() if borda_nome else None
-            unitario = produto.preco_por_tamanho(tamanho or "M") if produto.tipo == "pizza" \
+            unitario = produto.preco_por_tamanho(tamanho or "M") if produto.tem_tamanhos \
                 else produto.preco_atual
             if borda:
                 unitario += borda.preco
@@ -199,7 +236,7 @@ class Command(BaseCommand):
             fechada_em=agora - timedelta(days=1, hours=1),
             incluir_taxa_servico=True, forma_pagamento="pix")
         self._pedido_com_itens(
-            [("Portuguesa", "G", "", 1), ("Batata Frita", "", "", 1),
+            [("Portuguesa", "G", "", 1), ("Batata Frita", "M", "", 1),
              ("Guaraná Antarctica 2L", "", "", 1)],
             cliente=None, origem="salao", modalidade="salao", conta=conta_fechada,
             garcom=garcom, status="entregue", forma_pagamento="mesa",
@@ -215,7 +252,7 @@ class Command(BaseCommand):
             # (status, modalidade, dias atrás, [(produto, tamanho, borda, qtd)], pagamento)
             ("recebido", "entrega", 0, [("Calabresa", "G", "Catupiry", 1), ("Coca-Cola 2L", "", "", 1)], "pix"),
             ("em_preparacao", "entrega", 0, [("Frango com Catupiry", "M", "Cheddar", 1)], "cartao"),
-            ("pronto", "retirada", 0, [("Portuguesa", "M", "", 1), ("Batata Frita", "", "", 1)], "dinheiro"),
+            ("pronto", "retirada", 0, [("Portuguesa", "M", "", 1), ("Batata Frita", "M", "", 1)], "dinheiro"),
             ("saiu_para_entrega", "entrega", 0, [("Pepperoni", "G", "", 1), ("Guaraná Antarctica 2L", "", "", 1)], "pix"),
             ("entregue", "entrega", 1, [("Muçarela", "M", "Catupiry", 2)], "pix"),
             ("entregue", "entrega", 3, [("Quatro Queijos", "G", "", 1), ("Pão de Alho", "", "", 1)], "cartao"),

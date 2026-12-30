@@ -8,18 +8,20 @@
   <p style="text-align:center">
     {% if produto.em_promocao %}<span class="preco-antigo">R$ {{ produto.preco }}</span>{% endif %}
     <span class="preco">R$ {{ produto.preco_atual }}</span>
-    {% if produto.tipo == "pizza" %}<small>(tamanho M)</small>{% endif %}
+    {% if produto.tem_tamanhos %}<small>(tamanho M — escolha P, M ou G abaixo)</small>{% endif %}
   </p>
   <form method="post" action="{% url 'carrinho_adicionar' produto.pk %}" id="form-produto">
     {% csrf_token %}
-    {% if produto.tipo == "pizza" %}
+    {% if produto.tem_tamanhos %}
       <h3>Tamanho</h3>
       <div class="opcoes">
-      {% for codigo, rotulo in tamanhos %}
+      {% for codigo, rotulo, preco in produto.precos_tamanhos %}
         <label><input type="radio" name="tamanho" value="{{ codigo }}"
-               {% if codigo == "M" %}checked{% endif %}> {{ rotulo }}</label>
+               {% if codigo == "M" %}checked{% endif %}> {{ rotulo }} — <strong>R$ {{ preco }}</strong></label>
       {% endfor %}
       </div>
+    {% endif %}
+    {% if produto.tipo == "pizza" %}
       <h3>Borda recheada</h3>
       <div class="opcoes">
         <label><input type="radio" name="borda" value="" checked> Sem borda recheada</label>
