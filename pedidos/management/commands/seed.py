@@ -56,28 +56,29 @@ ADICIONAIS = [
     ("Milho verde", "4.00"), ("Cebola caramelizada", "5.00"),
 ]
 CUPONS = [("BEMVINDO10", 10), ("PIZZA20", 20), ("FRETE5", 5)]
-# Foto de exemplo de cada item (arquivos em pedidos/static/pedidos/imagens/).
+# Foto de exemplo de cada item (arquivos .svg texto, com a foto embutida
+# em base64, em pedidos/static/pedidos/imagens/ — sobem ao GitHub).
 IMAGENS = {
-    "Calabresa": "pizza-calabresa.jpg",
-    "Muçarela": "pizza-mucarela.jpg",
-    "Portuguesa": "pizza-portuguesa.jpg",
-    "Frango com Catupiry": "pizza-frango-com-catupiry.jpg",
-    "Quatro Queijos": "pizza-quatro-queijos.jpg",
-    "Marguerita": "pizza-marguerita.jpg",
-    "Pepperoni": "pizza-pepperoni.jpg",
-    "Vegetariana": "pizza-vegetariana.jpg",
-    "Chocolate com Morango": "pizza-chocolate-com-morango.jpg",
-    "Batata Frita": "batata-frita.jpg",
-    "Batata com Cheddar e Bacon": "batata-com-cheddar-e-bacon.jpg",
-    "Pão de Alho": "pao-de-alho.jpg",
-    "Frango a Passarinho": "frango-a-passarinho.jpg",
-    "Salada Caesar": "salada-caesar.jpg",
-    "Brownie com Sorvete": "brownie-com-sorvete.jpg",
-    "Coca-Cola 2L": "coca-cola-2l.jpg",
-    "Guaraná Antarctica 2L": "guarana-antarctica-2l.jpg",
-    "Suco de Laranja 500ml": "suco-de-laranja-500ml.jpg",
-    "Água Mineral 500ml": "agua-mineral-500ml.jpg",
-    "Coca-Cola Lata 350ml": "coca-cola-lata-350ml.jpg",
+    "Calabresa": "pizza-calabresa.svg",
+    "Muçarela": "pizza-mucarela.svg",
+    "Portuguesa": "pizza-portuguesa.svg",
+    "Frango com Catupiry": "pizza-frango-com-catupiry.svg",
+    "Quatro Queijos": "pizza-quatro-queijos.svg",
+    "Marguerita": "pizza-marguerita.svg",
+    "Pepperoni": "pizza-pepperoni.svg",
+    "Vegetariana": "pizza-vegetariana.svg",
+    "Chocolate com Morango": "pizza-chocolate-com-morango.svg",
+    "Batata Frita": "batata-frita.svg",
+    "Batata com Cheddar e Bacon": "batata-com-cheddar-e-bacon.svg",
+    "Pão de Alho": "pao-de-alho.svg",
+    "Frango a Passarinho": "frango-a-passarinho.svg",
+    "Salada Caesar": "salada-caesar.svg",
+    "Brownie com Sorvete": "brownie-com-sorvete.svg",
+    "Coca-Cola 2L": "coca-cola-2l.svg",
+    "Guaraná Antarctica 2L": "guarana-antarctica-2l.svg",
+    "Suco de Laranja 500ml": "suco-de-laranja-500ml.svg",
+    "Água Mineral 500ml": "agua-mineral-500ml.svg",
+    "Coca-Cola Lata 350ml": "coca-cola-lata-350ml.svg",
 }
 
 

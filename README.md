@@ -47,13 +47,15 @@ altere a `SECRET_KEY` em `meupedido/settings.py` (ou via variável de ambiente).
 - Cadastro, login/logout e perfil com endereço de entrega;
 - Página inicial com promoções e destaques;
 - Cardápio digital (pizzas, batatas, bebidas e acompanhamentos) com busca e filtro;
-- **Foto de exemplo em cada item** (20 imagens em
-  `pedidos/static/pedidos/imagens/`): aparecem na página inicial
+- **Foto de exemplo em cada item** (20 imagens `.svg` em
+  `pedidos/static/pedidos/imagens/`, arquivos texto com a foto embutida
+  em base64 — assim as fotos sobem ao GitHub e vão junto no deploy;
+  os `.jpg` originais também ficam na pasta/ZIP): aparecem na página inicial
   (promoções/destaques), nos cartões do cardápio, na tela de montar
   pizza/batata, no lançamento do garçom e como miniatura na lista de
   produtos do painel. Para trocar a foto de um produto, vá em
   **Painel → Produtos → Editar** e altere o campo **“Imagem de
-  exemplo”** para o nome de outro arquivo dessa pasta, ou preencha
+  exemplo”** para o nome de outro arquivo `.svg`/`.jpg` dessa pasta, ou preencha
   **“URL da imagem”** para usar uma foto da internet (a URL tem
   prioridade). Produto novo sem foto usa automaticamente uma imagem
   genérica da categoria, sem imagem quebrada;

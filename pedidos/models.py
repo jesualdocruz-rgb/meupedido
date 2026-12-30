@@ -60,12 +60,14 @@ class Produto(models.Model):
     ativo = models.BooleanField(default=True)
     destaque = models.BooleanField("Destaque/promoção na página inicial", default=False)
     # Foto de exemplo em pedidos/static/pedidos/imagens/ (só o nome do
-    # arquivo, ex.: "pizza-calabresa.jpg"). Vazio = foto genérica do tipo.
+    # arquivo, ex.: "pizza-calabresa.svg"). Vazio = foto genérica do tipo.
+    # As fotos de exemplo são .svg texto com a foto embutida em base64,
+    # para subirem ao GitHub (o conector só aceita arquivos UTF-8).
     imagem = models.CharField(
         "Imagem de exemplo (arquivo em static/pedidos/imagens)", max_length=120,
         blank=True,
-        help_text="Nome do arquivo da foto, ex.: pizza-calabresa.jpg. "
-                  "Deixe vazio para usar a foto genérica da categoria.")
+        help_text="Nome do arquivo da foto, ex.: pizza-calabresa.svg "
+                  "(também aceita .jpg da mesma pasta). Deixe vazio para usar a foto genérica da categoria.")
     imagem_url = models.URLField(
         "URL da imagem (opcional)", blank=True,
         help_text="Se preencher, esta URL tem prioridade sobre a imagem de exemplo.")
@@ -74,10 +76,10 @@ class Produto(models.Model):
     # Foto genérica de cada tipo, para produto novo sem foto própria
     # nunca aparecer com imagem quebrada.
     IMAGEM_GENERICA = {
-        Tipo.PIZZA: "pizza-calabresa.jpg",
-        Tipo.BATATA: "batata-frita.jpg",
-        Tipo.BEBIDA: "coca-cola-lata-350ml.jpg",
-        Tipo.ACOMPANHAMENTO: "pao-de-alho.jpg",
+        Tipo.PIZZA: "pizza-calabresa.svg",
+        Tipo.BATATA: "batata-frita.svg",
+        Tipo.BEBIDA: "coca-cola-lata-350ml.svg",
+        Tipo.ACOMPANHAMENTO: "pao-de-alho.svg",
     }
 
     class Meta:
@@ -97,7 +99,7 @@ class Produto(models.Model):
         e é tratada no template.
         """
         arquivo = (self.imagem or "").strip() or self.IMAGEM_GENERICA.get(
-            self.tipo, "pizza-calabresa.jpg")
+            self.tipo, "pizza-calabresa.svg")
         return f"pedidos/imagens/{arquivo}"
 
     @property

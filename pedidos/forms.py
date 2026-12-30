@@ -80,7 +80,8 @@ class ProdutoForm(forms.ModelForm):
             "preco_g": "Só para pizza e batata.",
             "preco_promocional": "Opcional. Para pizza/batata, vale para o tamanho M.",
             "imagem": "Foto de exemplo: nome do arquivo em "
-                      "pedidos/static/pedidos/imagens/ (ex.: pizza-calabresa.jpg). "
+                      "pedidos/static/pedidos/imagens/ (ex.: pizza-calabresa.svg; "
+                      "também aceita .jpg da mesma pasta). "
                       "Vazio usa a foto genérica da categoria.",
             "imagem_url": "Opcional. Se preencher, esta URL aparece no lugar "
                           "da foto de exemplo.",

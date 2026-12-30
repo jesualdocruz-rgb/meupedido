@@ -532,14 +532,19 @@ class ImagensProdutosTest(BaseTest):
         self.assertEqual(produtos.count(), 20)
         for produto in produtos:
             self.assertTrue(produto.imagem, produto.nome)
+            # .svg texto (sobe ao GitHub) com a foto embutida em base64.
+            self.assertTrue(produto.imagem.endswith(".svg"), produto.nome)
+            caminho = finders.find(produto.imagem_arquivo)
             self.assertTrue(
-                finders.find(produto.imagem_arquivo),
+                caminho,
                 f"{produto.nome}: {produto.imagem_arquivo} não encontrado")
+            with open(caminho, encoding="utf-8") as arquivo:
+                self.assertIn("data:image/", arquivo.read())
 
     def test_cardapio_home_e_produto_renderizam_imagens(self):
         resposta = self.client.get(reverse("cardapio"))
-        self.assertContains(resposta, "pedidos/imagens/pizza-calabresa.jpg")
-        self.assertContains(resposta, "pedidos/imagens/batata-frita.jpg")
+        self.assertContains(resposta, "pedidos/imagens/pizza-calabresa.svg")
+        self.assertContains(resposta, "pedidos/imagens/batata-frita.svg")
         self.assertContains(resposta, 'alt="Foto de Calabresa"')
         resposta = self.client.get(reverse("home"))
         self.assertContains(resposta, "<img")
@@ -547,7 +552,7 @@ class ImagensProdutosTest(BaseTest):
         calabresa = Produto.objects.get(nome="Calabresa")
         resposta = self.client.get(reverse("produto_detalhe", args=[calabresa.pk]))
         self.assertContains(resposta, "foto-produto-grande")
-        self.assertContains(resposta, "pizza-calabresa.jpg")
+        self.assertContains(resposta, "pizza-calabresa.svg")
 
     def test_salao_e_painel_renderizam_imagens(self):
         from .models import ContaMesa, Mesa, PerfilFuncionario
@@ -561,22 +566,22 @@ class ImagensProdutosTest(BaseTest):
             garcom=garcom, status="aberta")
         self.client.force_login(garcom)
         resposta = self.client.get(reverse("conta_lancar", args=[conta.pk]))
-        self.assertContains(resposta, "pedidos/imagens/pizza-calabresa.jpg")
-        self.assertContains(resposta, "pedidos/imagens/batata-com-cheddar-e-bacon.jpg")
+        self.assertContains(resposta, "pedidos/imagens/pizza-calabresa.svg")
+        self.assertContains(resposta, "pedidos/imagens/batata-com-cheddar-e-bacon.svg")
         self.client.force_login(self.admin)
         resposta = self.client.get(reverse("admin_crud_lista", args=["produtos"]))
         self.assertContains(resposta, "miniatura-produto")
-        self.assertContains(resposta, "pedidos/imagens/coca-cola-2l.jpg")
+        self.assertContains(resposta, "pedidos/imagens/coca-cola-2l.svg")
 
     def test_produto_novo_sem_imagem_usa_fallback(self):
         novo = Produto.objects.create(
             nome="Pizza Nova da Casa", tipo="pizza",
             preco=Decimal("50.00"), ativo=True)
         self.assertEqual(novo.imagem, "")
-        self.assertEqual(novo.imagem_arquivo, "pedidos/imagens/pizza-calabresa.jpg")
+        self.assertEqual(novo.imagem_arquivo, "pedidos/imagens/pizza-calabresa.svg")
         resposta = self.client.get(reverse("cardapio"))
         self.assertContains(resposta, "Pizza Nova da Casa")
-        self.assertContains(resposta, "pizza-calabresa.jpg")
+        self.assertContains(resposta, "pizza-calabresa.svg")
         # URL externa tem prioridade sobre a foto de exemplo.
         novo.imagem_url = "https://exemplo.com/foto.jpg"
         novo.save()
