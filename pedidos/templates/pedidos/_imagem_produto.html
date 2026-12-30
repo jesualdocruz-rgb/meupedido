@@ -1,0 +1,5 @@
+{# Foto do produto "p": URL externa tem prioridade; senão a imagem de
+   exemplo estática (ou a genérica da categoria). Classe via "classe". #}
+{% load static %}
+{% if p.imagem_url %}<img class="{{ classe|default:'foto-produto' }}" src="{{ p.imagem_url }}" alt="{{ p.imagem_alt }}" loading="lazy">
+{% else %}<img class="{{ classe|default:'foto-produto' }}" src="{% static p.imagem_arquivo %}" alt="{{ p.imagem_alt }}" loading="lazy">{% endif %}

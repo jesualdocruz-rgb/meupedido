@@ -57,7 +57,7 @@ class ProdutoForm(forms.ModelForm):
         model = Produto
         fields = ["nome", "tipo", "categoria", "descricao", "preco",
                   "preco_p", "preco_m", "preco_g", "preco_promocional",
-                  "ativo", "destaque", "emoji", "imagem_url"]
+                  "ativo", "destaque", "emoji", "imagem", "imagem_url"]
         widgets = {
             "nome": forms.TextInput(attrs=CLASSE),
             "tipo": forms.Select(attrs={"class": "form-select"}),
@@ -69,6 +69,7 @@ class ProdutoForm(forms.ModelForm):
             "preco_g": forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}),
             "preco_promocional": forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}),
             "emoji": forms.TextInput(attrs=CLASSE),
+            "imagem": forms.TextInput(attrs=CLASSE),
             "imagem_url": forms.URLInput(attrs=CLASSE),
         }
         help_texts = {
@@ -78,6 +79,11 @@ class ProdutoForm(forms.ModelForm):
             "preco_m": "Só para pizza e batata.",
             "preco_g": "Só para pizza e batata.",
             "preco_promocional": "Opcional. Para pizza/batata, vale para o tamanho M.",
+            "imagem": "Foto de exemplo: nome do arquivo em "
+                      "pedidos/static/pedidos/imagens/ (ex.: pizza-calabresa.jpg). "
+                      "Vazio usa a foto genérica da categoria.",
+            "imagem_url": "Opcional. Se preencher, esta URL aparece no lugar "
+                          "da foto de exemplo.",
         }
 
     def clean(self):

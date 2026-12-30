@@ -2,7 +2,7 @@
 {% block titulo %}{{ produto.nome }} — Meu Pedido{% endblock %}
 {% block conteudo %}
 <div class="caixa estreita">
-  <div style="text-align:center;font-size:4rem">{{ produto.emoji }}</div>
+  {% include "pedidos/_imagem_produto.html" with p=produto classe="foto-produto-grande" %}
   <h1 style="text-align:center">{{ produto.nome }}</h1>
   <p style="text-align:center">{{ produto.descricao }}</p>
   <p style="text-align:center">

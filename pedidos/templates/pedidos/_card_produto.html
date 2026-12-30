@@ -1,6 +1,5 @@
 <article class="card">
-  {% if p.imagem_url %}<img src="{{ p.imagem_url }}" alt="{{ p.nome }}">
-  {% else %}<div class="emoji">{{ p.emoji }}</div>{% endif %}
+  {% include "pedidos/_imagem_produto.html" %}
   <h3>{{ p.nome }} {% if p.em_promocao %}<span class="selo">PROMOÇÃO</span>{% endif %}</h3>
   <p>{{ p.descricao|truncatechars:110 }}</p>
   {% if p.tem_tamanhos %}

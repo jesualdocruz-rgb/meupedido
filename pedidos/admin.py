@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.templatetags.static import static
+from django.utils.html import format_html
 
 from .models import (Adicional, Borda, Categoria, ContaMesa, Cupom, ItemPedido, Mesa,
                      Pedido, PerfilCliente, PerfilFuncionario, Produto)
@@ -11,10 +13,17 @@ class CategoriaAdmin(admin.ModelAdmin):
 
 @admin.register(Produto)
 class ProdutoAdmin(admin.ModelAdmin):
-    list_display = ["nome", "tipo", "categoria", "preco", "preco_p", "preco_m", "preco_g",
+    list_display = ["miniatura", "nome", "tipo", "categoria", "preco", "preco_p", "preco_m", "preco_g",
                     "preco_promocional", "ativo", "destaque"]
     list_filter = ["tipo", "ativo", "categoria"]
     search_fields = ["nome"]
+
+    @admin.display(description="Foto")
+    def miniatura(self, obj):
+        src = obj.imagem_url or static(obj.imagem_arquivo)
+        return format_html(
+            '<img src="{}" alt="{}" style="width:48px;height:48px;'
+            'object-fit:cover;border-radius:8px">', src, obj.imagem_alt)
 
 
 @admin.register(Borda)

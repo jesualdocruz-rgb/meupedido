@@ -56,6 +56,29 @@ ADICIONAIS = [
     ("Milho verde", "4.00"), ("Cebola caramelizada", "5.00"),
 ]
 CUPONS = [("BEMVINDO10", 10), ("PIZZA20", 20), ("FRETE5", 5)]
+# Foto de exemplo de cada item (arquivos em pedidos/static/pedidos/imagens/).
+IMAGENS = {
+    "Calabresa": "pizza-calabresa.jpg",
+    "Muçarela": "pizza-mucarela.jpg",
+    "Portuguesa": "pizza-portuguesa.jpg",
+    "Frango com Catupiry": "pizza-frango-com-catupiry.jpg",
+    "Quatro Queijos": "pizza-quatro-queijos.jpg",
+    "Marguerita": "pizza-marguerita.jpg",
+    "Pepperoni": "pizza-pepperoni.jpg",
+    "Vegetariana": "pizza-vegetariana.jpg",
+    "Chocolate com Morango": "pizza-chocolate-com-morango.jpg",
+    "Batata Frita": "batata-frita.jpg",
+    "Batata com Cheddar e Bacon": "batata-com-cheddar-e-bacon.jpg",
+    "Pão de Alho": "pao-de-alho.jpg",
+    "Frango a Passarinho": "frango-a-passarinho.jpg",
+    "Salada Caesar": "salada-caesar.jpg",
+    "Brownie com Sorvete": "brownie-com-sorvete.jpg",
+    "Coca-Cola 2L": "coca-cola-2l.jpg",
+    "Guaraná Antarctica 2L": "guarana-antarctica-2l.jpg",
+    "Suco de Laranja 500ml": "suco-de-laranja-500ml.jpg",
+    "Água Mineral 500ml": "agua-mineral-500ml.jpg",
+    "Coca-Cola Lata 350ml": "coca-cola-lata-350ml.jpg",
+}
 
 
 class Command(BaseCommand):
@@ -67,12 +90,17 @@ class Command(BaseCommand):
         Se o produto já existe, atualiza descrição/tipo/categoria e só
         completa os preços P/M/G que ainda estiverem vazios.
         """
+        defaults = {**defaults, "imagem": IMAGENS.get(nome, "")}
         produto, criado = Produto.objects.get_or_create(nome=nome, defaults=defaults)
         if criado:
             return produto
         for campo in ("categoria", "tipo", "descricao", "emoji", "ativo", "destaque"):
             if campo in defaults:
                 setattr(produto, campo, defaults[campo])
+        # Completa a foto de exemplo só se ainda estiver vazia:
+        # imagem trocada no painel nunca é apagada pelo seed.
+        if not produto.imagem and defaults["imagem"]:
+            produto.imagem = defaults["imagem"]
         if precos_tamanho:
             for campo, valor in zip(("preco_p", "preco_m", "preco_g"), precos_tamanho):
                 if getattr(produto, campo) is None:

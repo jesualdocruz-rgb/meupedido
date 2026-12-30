@@ -512,3 +512,83 @@ class TamanhosPIconesTest(BaseTest):
         self.assertEqual(
             self.client.get(reverse("admin_crud_lista", args=["produtos"])).status_code,
             302)
+
+
+from django.test import override_settings
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class ImagensProdutosTest(BaseTest):
+    """Foto de exemplo em cada item do cardápio, com fallback genérico."""
+
+    def setUp(self):
+        super().setUp()
+        from django.core.management import call_command
+        call_command("seed", verbosity=0)
+
+    def test_seed_20_produtos_com_imagem_existente(self):
+        from django.contrib.staticfiles import finders
+        produtos = Produto.objects.all()
+        self.assertEqual(produtos.count(), 20)
+        for produto in produtos:
+            self.assertTrue(produto.imagem, produto.nome)
+            self.assertTrue(
+                finders.find(produto.imagem_arquivo),
+                f"{produto.nome}: {produto.imagem_arquivo} não encontrado")
+
+    def test_cardapio_home_e_produto_renderizam_imagens(self):
+        resposta = self.client.get(reverse("cardapio"))
+        self.assertContains(resposta, "pedidos/imagens/pizza-calabresa.jpg")
+        self.assertContains(resposta, "pedidos/imagens/batata-frita.jpg")
+        self.assertContains(resposta, 'alt="Foto de Calabresa"')
+        resposta = self.client.get(reverse("home"))
+        self.assertContains(resposta, "<img")
+        self.assertContains(resposta, "pedidos/imagens/")
+        calabresa = Produto.objects.get(nome="Calabresa")
+        resposta = self.client.get(reverse("produto_detalhe", args=[calabresa.pk]))
+        self.assertContains(resposta, "foto-produto-grande")
+        self.assertContains(resposta, "pizza-calabresa.jpg")
+
+    def test_salao_e_painel_renderizam_imagens(self):
+        from .models import ContaMesa, Mesa, PerfilFuncionario
+        grupo, _ = Group.objects.get_or_create(name="Garçom")
+        garcom = User.objects.create_user("garcom-img", password="x")
+        garcom.groups.add(grupo)
+        PerfilFuncionario.objects.create(usuario=garcom, cargo="garcom")
+        mesa = Mesa.objects.get(numero=1)
+        conta = ContaMesa.objects.create(
+            mesa=mesa, cliente_nome="Teste", numero_pessoas=2,
+            garcom=garcom, status="aberta")
+        self.client.force_login(garcom)
+        resposta = self.client.get(reverse("conta_lancar", args=[conta.pk]))
+        self.assertContains(resposta, "pedidos/imagens/pizza-calabresa.jpg")
+        self.assertContains(resposta, "pedidos/imagens/batata-com-cheddar-e-bacon.jpg")
+        self.client.force_login(self.admin)
+        resposta = self.client.get(reverse("admin_crud_lista", args=["produtos"]))
+        self.assertContains(resposta, "miniatura-produto")
+        self.assertContains(resposta, "pedidos/imagens/coca-cola-2l.jpg")
+
+    def test_produto_novo_sem_imagem_usa_fallback(self):
+        novo = Produto.objects.create(
+            nome="Pizza Nova da Casa", tipo="pizza",
+            preco=Decimal("50.00"), ativo=True)
+        self.assertEqual(novo.imagem, "")
+        self.assertEqual(novo.imagem_arquivo, "pedidos/imagens/pizza-calabresa.jpg")
+        resposta = self.client.get(reverse("cardapio"))
+        self.assertContains(resposta, "Pizza Nova da Casa")
+        self.assertContains(resposta, "pizza-calabresa.jpg")
+        # URL externa tem prioridade sobre a foto de exemplo.
+        novo.imagem_url = "https://exemplo.com/foto.jpg"
+        novo.save()
+        resposta = self.client.get(reverse("produto_detalhe", args=[novo.pk]))
+        self.assertContains(resposta, "https://exemplo.com/foto.jpg")
+
+    def test_seed_nao_apaga_imagem_editada(self):
+        from django.core.management import call_command
+        calabresa = Produto.objects.get(nome="Calabresa")
+        calabresa.imagem = "pizza-pepperoni.jpg"
+        calabresa.save()
+        call_command("seed", verbosity=0)
+        calabresa.refresh_from_db()
+        self.assertEqual(calabresa.imagem, "pizza-pepperoni.jpg")
+        self.assertEqual(Produto.objects.count(), 20)

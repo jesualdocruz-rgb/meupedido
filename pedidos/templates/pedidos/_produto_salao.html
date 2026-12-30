@@ -1,6 +1,6 @@
 {# Card de produto para o garçom lançar na mesa (formulário próprio). #}
 <article class="card">
-  <div class="emoji">{{ p.emoji }}</div>
+  {% include "pedidos/_imagem_produto.html" %}
   <h3>{{ p.nome }}</h3>
   <p>{{ p.descricao|truncatechars:90 }}</p>
   {% if p.tem_tamanhos %}<p class="precos-tamanhos">{% for codigo, rotulo, preco in p.precos_tamanhos %}<span><strong>{{ codigo }}</strong> R$ {{ preco }}</span>{% endfor %}</p>

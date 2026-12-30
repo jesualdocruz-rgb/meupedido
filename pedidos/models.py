@@ -59,8 +59,26 @@ class Produto(models.Model):
     )
     ativo = models.BooleanField(default=True)
     destaque = models.BooleanField("Destaque/promoção na página inicial", default=False)
-    imagem_url = models.URLField("URL da imagem (opcional)", blank=True)
+    # Foto de exemplo em pedidos/static/pedidos/imagens/ (só o nome do
+    # arquivo, ex.: "pizza-calabresa.jpg"). Vazio = foto genérica do tipo.
+    imagem = models.CharField(
+        "Imagem de exemplo (arquivo em static/pedidos/imagens)", max_length=120,
+        blank=True,
+        help_text="Nome do arquivo da foto, ex.: pizza-calabresa.jpg. "
+                  "Deixe vazio para usar a foto genérica da categoria.")
+    imagem_url = models.URLField(
+        "URL da imagem (opcional)", blank=True,
+        help_text="Se preencher, esta URL tem prioridade sobre a imagem de exemplo.")
     emoji = models.CharField(max_length=8, default="🍕", help_text="Ícone exibido quando não há imagem.")
+
+    # Foto genérica de cada tipo, para produto novo sem foto própria
+    # nunca aparecer com imagem quebrada.
+    IMAGEM_GENERICA = {
+        Tipo.PIZZA: "pizza-calabresa.jpg",
+        Tipo.BATATA: "batata-frita.jpg",
+        Tipo.BEBIDA: "coca-cola-lata-350ml.jpg",
+        Tipo.ACOMPANHAMENTO: "pao-de-alho.jpg",
+    }
 
     class Meta:
         ordering = ["tipo", "nome"]
@@ -69,6 +87,22 @@ class Produto(models.Model):
 
     def __str__(self):
         return self.nome
+
+    @property
+    def imagem_arquivo(self):
+        """Caminho estático da foto do produto (própria ou genérica).
+
+        Use nos templates com {% static produto.imagem_arquivo %}.
+        A URL externa (imagem_url), quando preenchida, tem prioridade
+        e é tratada no template.
+        """
+        arquivo = (self.imagem or "").strip() or self.IMAGEM_GENERICA.get(
+            self.tipo, "pizza-calabresa.jpg")
+        return f"pedidos/imagens/{arquivo}"
+
+    @property
+    def imagem_alt(self):
+        return f"Foto de {self.nome}"
 
     @property
     def tem_tamanhos(self):

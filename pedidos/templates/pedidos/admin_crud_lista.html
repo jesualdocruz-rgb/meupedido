@@ -8,7 +8,7 @@
   <tr><th>Registro</th><th>Detalhes</th><th>Ativo</th><th>Ações</th></tr>
   {% for obj in objetos %}
   <tr>
-    <td><strong>{% if obj.emoji %}{{ obj.emoji }} {% endif %}{% if obj.nome %}{{ obj.nome }}{% else %}{{ obj.codigo }}{% endif %}</strong></td>
+    <td>{% if recurso == "produtos" %}{% include "pedidos/_imagem_produto.html" with p=obj classe="miniatura-produto" %}{% endif %}<strong>{% if obj.emoji %}{{ obj.emoji }} {% endif %}{% if obj.nome %}{{ obj.nome }}{% else %}{{ obj.codigo }}{% endif %}</strong></td>
     <td>
       {% if recurso == "produtos" %}{{ obj.get_tipo_display }} •
         {% if obj.tem_tamanhos %}{{ obj.precos_tamanhos_texto }}
