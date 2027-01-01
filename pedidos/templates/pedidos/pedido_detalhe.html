@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titulo %}Pedido #{{ pedido.pk }} — Meu Pedido{% endblock %}
+{% block titulo %}Pedido #{{ pedido.pk }} — {{ pizzaria.nome }}{% endblock %}
 {% block conteudo %}
 <h1>Pedido #{{ pedido.pk }}</h1>
 <p>Feito em {{ pedido.criado_em|date:"d/m/Y H:i" }} •

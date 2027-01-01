@@ -2,9 +2,7 @@
 import uuid
 from decimal import Decimal
 
-from django.conf import settings
-
-from .models import Adicional, Borda, Cupom, Produto, moeda
+from .models import Adicional, Borda, ConfiguracaoPizzaria, Cupom, Produto, moeda
 
 
 def _itens_sessao(request):
@@ -118,7 +116,8 @@ def detalhar(request):
             desconto = moeda(subtotal * Decimal(cupom.percentual) / Decimal(100))
         else:
             cupom = None
-    taxa = Decimal(settings.TAXA_ENTREGA)
+    # Taxa configurada pelo admin em Painel → Configuração da pizzaria.
+    taxa = moeda(ConfiguracaoPizzaria.atual().taxa_entrega)
     total = moeda(subtotal - desconto + taxa)
     return linhas, moeda(subtotal), desconto, taxa, total, cupom
 

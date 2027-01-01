@@ -546,3 +546,71 @@ class ItemPedido(models.Model):
         if self.observacao:
             partes.append(f"Obs.: {self.observacao}")
         return " • ".join(partes)
+
+
+class ConfiguracaoPizzaria(models.Model):
+    """Dados da pizzaria do cliente (registro único, editável no painel).
+
+    É o que transforma a demonstração "Meu Pedido" na loja do cliente:
+    nome, slogan, WhatsApp, endereço, taxa de entrega, pedido mínimo,
+    horário, cor principal e logo (por URL, sem upload de arquivo).
+    Aparece no cabeçalho/home/rodapé do cliente e na impressão.
+    """
+
+    nome = models.CharField("Nome da pizzaria", max_length=120, default="Meu Pedido")
+    slogan = models.CharField(
+        max_length=200, blank=True,
+        default="Pizzas artesanais, borda recheada e entrega rápida.")
+    whatsapp = models.CharField(
+        "WhatsApp (com DDD)", max_length=20, blank=True,
+        help_text="Ex.: (86) 99999-0000. Vira botão/link de WhatsApp nas telas.")
+    telefone = models.CharField(max_length=20, blank=True)
+    endereco = models.CharField(max_length=250, blank=True)
+    taxa_entrega = models.DecimalField(
+        "Taxa de entrega (R$)", max_digits=8, decimal_places=2,
+        default=Decimal("7.00"))
+    pedido_minimo = models.DecimalField(
+        "Pedido mínimo (R$, 0 = sem mínimo)", max_digits=8, decimal_places=2,
+        default=Decimal("0.00"))
+    horario_funcionamento = models.CharField(
+        "Horário de funcionamento", max_length=160, blank=True,
+        default="Aberto todos os dias, das 18h às 23h")
+    cor_principal = models.CharField(
+        "Cor principal (hexadecimal)", max_length=7, default="#c62828",
+        help_text="Cor do topo/botões do site. Ex.: #c62828 (vermelho).")
+    logo_url = models.URLField(
+        "URL da logo (opcional)", blank=True,
+        help_text="Endereço de uma imagem da logo na internet. "
+                  "Vazio usa o ícone 🍕 com o nome da pizzaria.")
+
+    class Meta:
+        verbose_name = "Configuração da pizzaria"
+        verbose_name_plural = "Configuração da pizzaria"
+
+    def __str__(self):
+        return self.nome
+
+    def save(self, *args, **kwargs):
+        # Registro único: sempre pk=1, nunca cria uma segunda configuração.
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        # A configuração não é apagada; edite os valores no painel.
+        pass
+
+    @classmethod
+    def atual(cls):
+        """Configuração vigente, criada com os padrões na primeira vez."""
+        config, _criada = cls.objects.get_or_create(pk=1)
+        return config
+
+    @property
+    def whatsapp_link(self):
+        """Link wa.me só com dígitos (com 55 do Brasil se faltar)."""
+        digitos = "".join(c for c in self.whatsapp if c.isdigit())
+        if not digitos:
+            return ""
+        if len(digitos) <= 11:
+            digitos = "55" + digitos
+        return f"https://wa.me/{digitos}"

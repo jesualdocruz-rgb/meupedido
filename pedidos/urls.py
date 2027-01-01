@@ -46,6 +46,7 @@ urlpatterns = [
     path("painel/entregas/", views.admin_entregas, name="admin_entregas"),
     path("painel/relatorios/", views.admin_relatorios, name="admin_relatorios"),
     path("painel/mesas/", views.admin_mesas, name="admin_mesas"),
+    path("painel/configuracao/", views.admin_configuracao, name="admin_configuracao"),
     path("painel/funcionarios/", views.admin_funcionarios, name="admin_funcionarios"),
     path("painel/funcionarios/novo/", views.admin_funcionario_form, name="admin_funcionario_novo"),
     path("painel/funcionarios/<int:pk>/editar/", views.admin_funcionario_form, name="admin_funcionario_editar"),

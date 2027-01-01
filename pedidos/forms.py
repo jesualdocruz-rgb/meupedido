@@ -1,8 +1,11 @@
+import re
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import Adicional, Borda, Cupom, PerfilCliente, Produto
+from .models import (Adicional, Borda, ConfiguracaoPizzaria, Cupom,
+                     PerfilCliente, Produto)
 
 CLASSE = {"class": "form-control"}
 
@@ -184,3 +187,44 @@ class FuncionarioForm(forms.Form):
         if senha and len(senha) < 6:
             raise forms.ValidationError("A senha precisa ter pelo menos 6 caracteres.")
         return senha
+
+
+class ConfiguracaoPizzariaForm(forms.ModelForm):
+    """Dados da pizzaria do cliente (Painel → Configuração da pizzaria)."""
+
+    class Meta:
+        model = ConfiguracaoPizzaria
+        fields = ["nome", "slogan", "whatsapp", "telefone", "endereco",
+                  "taxa_entrega", "pedido_minimo", "horario_funcionamento",
+                  "cor_principal", "logo_url"]
+        widgets = {
+            "nome": forms.TextInput(attrs=CLASSE),
+            "slogan": forms.TextInput(attrs=CLASSE),
+            "whatsapp": forms.TextInput(attrs={**CLASSE, "placeholder": "(86) 99999-0000"}),
+            "telefone": forms.TextInput(attrs=CLASSE),
+            "endereco": forms.TextInput(attrs=CLASSE),
+            "taxa_entrega": forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}),
+            "pedido_minimo": forms.NumberInput(attrs={**CLASSE, "step": "0.01", "min": "0"}),
+            "horario_funcionamento": forms.TextInput(attrs=CLASSE),
+            "cor_principal": forms.TextInput(attrs={"type": "color",
+                                                    "style": "width:90px;height:44px;padding:2px"}),
+            "logo_url": forms.URLInput(attrs=CLASSE),
+        }
+
+    def clean_cor_principal(self):
+        cor = (self.cleaned_data.get("cor_principal") or "").strip()
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", cor):
+            raise forms.ValidationError("Use uma cor hexadecimal, ex.: #c62828.")
+        return cor.lower()
+
+    def clean_taxa_entrega(self):
+        valor = self.cleaned_data["taxa_entrega"]
+        if valor < 0:
+            raise forms.ValidationError("A taxa de entrega não pode ser negativa.")
+        return valor
+
+    def clean_pedido_minimo(self):
+        valor = self.cleaned_data["pedido_minimo"]
+        if valor < 0:
+            raise forms.ValidationError("O pedido mínimo não pode ser negativo.")
+        return valor

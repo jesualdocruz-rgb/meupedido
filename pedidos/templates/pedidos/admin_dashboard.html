@@ -1,8 +1,17 @@
 {% extends "base.html" %}
-{% block titulo %}Painel administrativo — Meu Pedido{% endblock %}
+{% block titulo %}Painel administrativo — {{ pizzaria.nome }}{% endblock %}
 {% block conteudo %}
 <h1>📊 Painel administrativo</h1>
 {% include "pedidos/_admin_nav.html" %}
+{% if usuarios_demo_senha_padrao %}
+<div class="alerta alerta-warning">
+  ⚠️ <strong>Segurança:</strong> os usuários de demonstração
+  <strong>{{ usuarios_demo_senha_padrao|join:", " }}</strong> ainda estão ativos
+  com a senha pública de demonstração. Troque as senhas em
+  <a href="{% url 'admin_funcionarios' %}">Funcionários</a> ou rode
+  <code>python manage.py preparar_cliente</code> antes de atender cliente real.
+</div>
+{% endif %}
 <div class="indicadores">
   <div class="indicador"><div>Vendas de hoje (pedidos + mesas)</div><div class="valor">{{ hoje.qtd }}</div></div>
   <div class="indicador"><div>Faturamento de hoje</div><div class="valor">R$ {{ hoje.valor|default:"0,00" }}</div></div>

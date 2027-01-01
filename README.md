@@ -7,6 +7,10 @@ para PostgreSQL) e layout responsivo para computador, tablet e celular.
 > **Para rodar no Visual Studio Code (Windows), siga o arquivo
 > [`PASSO_A_PASSO_VSCODE.md`](PASSO_A_PASSO_VSCODE.md)** — passo a passo numerado,
 > do zero até abrir o site no navegador.
+>
+> **Para vender/implantar numa pizzaria real, siga o
+> [`GUIA_PRIMEIRO_CLIENTE.md`](GUIA_PRIMEIRO_CLIENTE.md)** — checklist de
+> publicação, banco permanente, segurança, configuração da loja e backup.
 
 ## Como rodar (resumo)
 
@@ -35,9 +39,12 @@ Abra **http://127.0.0.1:8000/** no navegador.
 Cada funcionário entra direto na área do seu cargo (garçom → salão,
 cozinha → cozinha, caixa/admin → painel).
 
-⚠️ São senhas de demonstração local. Antes de publicar o sistema, troque as
-senhas (ou crie seu próprio usuário com `python manage.py createsuperuser`) e
-altere a `SECRET_KEY` em `meupedido/settings.py` (ou via variável de ambiente).
+⚠️ São senhas de demonstração local. Antes de atender cliente real, rode
+`python manage.py preparar_cliente` (cria o administrador do cliente e
+desativa os usuários demo) e defina `SECRET_KEY`, `DJANGO_DEBUG=0`,
+`DATABASE_URL` e `MEU_PEDIDO_DEMO=0` nas variáveis de ambiente. Se algum
+usuário demo continuar ativo com a senha padrão, o painel mostra um aviso
+amarelo de segurança.
 
 **Cupons de exemplo:** `BEMVINDO10` (10% OFF) e `PIZZA20` (20% OFF).
 
@@ -99,6 +106,12 @@ altere a `SECRET_KEY` em `meupedido/settings.py` (ou via variável de ambiente).
   de 80mm ou uma impressora comum configurada no computador.
 
 ### Área administrativa (`/painel/`, admin e caixa)
+- **Configuração da pizzaria** (só admin, `/painel/configuracao/`): nome,
+  slogan, WhatsApp/telefone, endereço, **taxa de entrega**, **pedido
+  mínimo**, horário de funcionamento, **cor principal** e **logo por URL**.
+  Aparece no topo/home/rodapé do cliente, no carrinho (taxa e mínimo
+  valendo de verdade no checkout) e na conta/comanda impressa — é o que
+  transforma a demonstração na loja de cada cliente;
 - Dashboard: vendas de hoje, faturamento do dia/semana/mês, pedidos
   pendentes, ticket médio, clientes, **mesas ocupadas**, **vendas do
   salão hoje** e funcionários ativos;
@@ -136,6 +149,7 @@ MeuPedido/
 ├── manage.py                  ← comandos do Django
 ├── requirements.txt           ← dependências (Django 5.2 LTS)
 ├── README.md                  ← este arquivo
+├── GUIA_PRIMEIRO_CLIENTE.md   ← checklist para implantar numa pizzaria real
 ├── PASSO_A_PASSO_VSCODE.md    ← guia para rodar no VS Code (Windows)
 ├── db.sqlite3                 ← banco já populado (pode apagar e recriar)
 ├── meupedido/                 ← configurações do projeto
@@ -172,19 +186,43 @@ rodar de novo sem duplicar nada e sem apagar preços que você editou.
 
 ```bash
 python manage.py runserver        # inicia o servidor local
-python manage.py seed             # (re)popula cardápio, cupons e usuários demo
+python manage.py seed             # cardápio/mesas/config; demo só em modo demo
+python manage.py preparar_cliente # cria admin do cliente e desativa usuários demo
+python manage.py exportar_dados   # backup JSON (ou --formato csv) sem senhas
 python manage.py createsuperuser  # cria seu próprio administrador
 python manage.py test             # roda os testes automatizados
 python manage.py check            # verifica o projeto
 ```
 
-## Banco de dados: SQLite → PostgreSQL (opcional)
+## Banco de dados: SQLite local → PostgreSQL permanente (cliente real)
 
-Por padrão o sistema usa SQLite (`db.sqlite3`), sem instalar nada. Para usar
-PostgreSQL: descomente a linha do `psycopg` no `requirements.txt`, instale de
-novo e defina as variáveis de ambiente `DB_ENGINE=postgresql`, `DB_NAME`,
-`DB_USER`, `DB_PASSWORD`, `DB_HOST` e `DB_PORT` antes de rodar `migrate`
-(detalhes em `meupedido/settings.py`).
+Por padrão o sistema usa SQLite (`db.sqlite3`), sem instalar nada — ótimo
+para desenvolver e demonstrar. Para cliente real, use PostgreSQL permanente
+(o `psycopg` já está no `requirements.txt`) definindo **uma** destas opções
+nas variáveis de ambiente do provedor:
+
+1. **`DATABASE_URL`** (recomendado, formato que os provedores entregam):
+   `postgresql://usuario:senha@host:5432/banco?sslmode=require`
+2. Variáveis `PGHOST`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGPORT`,
+   `PGSSLMODE` (ou o formato antigo `DB_ENGINE=postgresql` + `DB_NAME`,
+   `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`).
+
+Depois rode `python manage.py migrate` e `python manage.py seed` com
+`MEU_PEDIDO_DEMO=0` (padrão quando há `DATABASE_URL`): o seed cria
+configuração, cardápio inicial e mesas **sem** usuários demo, cupons de
+exemplo nem pedidos fictícios, e nunca reativa usuário demo desativado nem
+reseta senha trocada.
+
+### Variáveis de ambiente de produção
+
+| Variável | Valor |
+|---|---|
+| `SECRET_KEY` | chave longa e aleatória (só no provedor, nunca no código) |
+| `DJANGO_DEBUG` | `0` |
+| `DATABASE_URL` | URL do PostgreSQL permanente |
+| `MEU_PEDIDO_DEMO` | `0` |
+| `ALLOWED_HOSTS` | domínio do cliente (ex.: `pizzariadosol.com.br,.vercel.app`) |
+| `CSRF_TRUSTED_ORIGINS` | ex.: `https://pizzariadosol.com.br,https://*.vercel.app` |
 
 ## Publicação online (Vercel)
 
@@ -193,11 +231,13 @@ como função Python, o `vercel.json` direciona todas as rotas para ele e o
 WhiteNoise serve os arquivos estáticos. Código no GitHub:
 https://github.com/jesualdocruz-rgb/meupedido
 
-⚠️ **Banco de demonstração efêmero:** online, o SQLite fica em `/tmp` e é
-recriado com os dados de exemplo (seed) a cada inicialização a frio.
-Pedidos e cadastros feitos online podem ser apagados quando a instância
-reinicia — serve para demonstrar/apresentar, não para guardar dados de
-verdade. Para produção real, use PostgreSQL (seção acima).
+⚠️ **Sem `DATABASE_URL`, o banco online é demonstração efêmera:** o SQLite
+fica em `/tmp` e é recriado com os dados de exemplo (seed) a cada
+inicialização a frio. Pedidos e cadastros podem ser apagados quando a
+instância reinicia — serve para demonstrar/apresentar. Para cliente real,
+defina `DATABASE_URL` (PostgreSQL permanente) + `MEU_PEDIDO_DEMO=0` nas
+variáveis da Vercel: aí a inicialização só roda as migrações, sem seed de
+demonstração. Passo a passo completo no `GUIA_PRIMEIRO_CLIENTE.md`.
 
 ## Próximos passos (opcionais)
 

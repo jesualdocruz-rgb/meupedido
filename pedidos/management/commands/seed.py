@@ -1,19 +1,30 @@
-"""Popula o banco com dados de demonstração. Uso: python manage.py seed
+"""Popula o banco com o cardápio inicial. Uso: python manage.py seed
 
-É idempotente: pode rodar várias vezes sem duplicar produtos/usuários.
-Os pedidos de exemplo só são criados na primeira execução.
+É idempotente: pode rodar várias vezes sem duplicar produtos/usuários,
+sem apagar preços/fotos editados no painel e sem reativar usuário demo
+desativado nem resetar senha trocada.
+
+Modo demonstração (settings.MEU_PEDIDO_DEMO, variável MEU_PEDIDO_DEMO):
+ligado no uso local/demo, cria também cupons de exemplo, usuários demo
+(senhas públicas, só para uso local), cliente e pedidos de exemplo.
+Desligado (padrão quando há DATABASE_URL = cliente real), cria só
+configuração da pizzaria, cardápio, bordas, adicionais, grupos e mesas —
+nenhuma senha fraca. E mesmo em modo demo, se já existir um administrador
+real (fora dos usuários demo), os usuários demo não são criados.
 """
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth.models import Group, User
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from pedidos.models import (
-    Adicional, Borda, Categoria, ContaMesa, Cupom, ItemPedido, Mesa, Pedido,
-    PerfilCliente, PerfilFuncionario, Produto,
+    Adicional, Borda, Categoria, ConfiguracaoPizzaria, ContaMesa, Cupom,
+    ItemPedido, Mesa, Pedido, PerfilCliente, PerfilFuncionario, Produto,
 )
+from pedidos.seguranca import USUARIOS_DEMO
 
 PIZZAS = [
     # nome, descrição, (preço P, preço M, preço G), preço promocional do M, destaque
@@ -83,7 +94,8 @@ IMAGENS = {
 
 
 class Command(BaseCommand):
-    help = "Cria cardápio, cupons, usuários de demonstração e pedidos de exemplo."
+    help = ("Cria configuração, cardápio e mesas; em modo demonstração, "
+            "também cupons/usuários demo e pedidos de exemplo.")
 
     def _salvar_produto(self, nome, defaults, precos_tamanho=None):
         """Cria o produto de exemplo sem apagar preços editados no painel.
@@ -112,6 +124,9 @@ class Command(BaseCommand):
         return produto
 
     def handle(self, *args, **options):
+        demo = bool(getattr(settings, "MEU_PEDIDO_DEMO", True))
+        # Configuração da pizzaria (registro único, padrões "Meu Pedido").
+        ConfiguracaoPizzaria.atual()
         cat_pizzas, _ = Categoria.objects.get_or_create(nome="Pizzas", defaults={"ordem": 1})
         cat_batatas, _ = Categoria.objects.get_or_create(nome="Batatas", defaults={"ordem": 2})
         cat_bebidas, _ = Categoria.objects.get_or_create(nome="Bebidas", defaults={"ordem": 3})
@@ -151,9 +166,10 @@ class Command(BaseCommand):
             Borda.objects.update_or_create(nome=nome, defaults={"preco": Decimal(preco), "ativo": True})
         for nome, preco in ADICIONAIS:
             Adicional.objects.update_or_create(nome=nome, defaults={"preco": Decimal(preco), "ativo": True})
-        for codigo, percentual in CUPONS:
-            Cupom.objects.update_or_create(
-                codigo=codigo, defaults={"percentual": percentual, "ativo": True})
+        if demo:
+            for codigo, percentual in CUPONS:
+                Cupom.objects.update_or_create(
+                    codigo=codigo, defaults={"percentual": percentual, "ativo": True})
 
         # Usuários de demonstração (APENAS para uso local — troque as senhas).
         grupos = {nome: Group.objects.get_or_create(name=nome)[0]
@@ -163,25 +179,40 @@ class Command(BaseCommand):
             usuario, criado = User.objects.get_or_create(
                 username=username, defaults={"first_name": nome})
             if criado:
+                # Só na criação: senha demo, ativo, grupo e cargo.
+                # Usuário existente nunca é reativado nem tem a senha
+                # resetada pelo seed (segurança do cliente real).
                 usuario.set_password(senha)
-            usuario.first_name = usuario.first_name or nome
-            usuario.is_active = True
-            if staff:
-                usuario.is_staff = usuario.is_superuser = True
-            usuario.save()
-            usuario.groups.set([grupos[grupo]])
-            PerfilFuncionario.objects.update_or_create(
-                usuario=usuario, defaults={"cargo": cargo})
+                usuario.is_active = True
+                if staff:
+                    usuario.is_staff = usuario.is_superuser = True
+                usuario.save()
+                usuario.groups.set([grupos[grupo]])
+                PerfilFuncionario.objects.update_or_create(
+                    usuario=usuario, defaults={"cargo": cargo})
             return usuario
 
-        admin = funcionario("admin", "Administrador", "admin123",
-                            "administrador", "Administrador", staff=True)
-        admin.email = admin.email or "admin@meupedido.local"
-        admin.save(update_fields=["email"])
-        cozinha = funcionario("cozinha", "Equipe da Cozinha", "cozinha123",
-                              "cozinha", "Cozinha")
-        garcom = funcionario("garcom", "Carlos Garçom", "garcom123", "garcom", "Garçom")
-        caixa = funcionario("caixa", "Paula Caixa", "caixa123", "caixa", "Caixa")
+        # Usuários demo só em modo demonstração e se ainda não houver um
+        # administrador real: produção nunca ganha senha fraca pelo seed.
+        tem_admin_real = User.objects.filter(
+            is_staff=True).exclude(username__in=USUARIOS_DEMO).exists()
+        criar_demo = demo and not tem_admin_real
+        garcom = None
+        if criar_demo:
+            admin = funcionario("admin", "Administrador", "admin123",
+                                "administrador", "Administrador", staff=True)
+            if not admin.email:
+                admin.email = "admin@meupedido.local"
+                admin.save(update_fields=["email"])
+            funcionario("cozinha", "Equipe da Cozinha", "cozinha123",
+                        "cozinha", "Cozinha")
+            garcom = funcionario("garcom", "Carlos Garçom", "garcom123",
+                                 "garcom", "Garçom")
+            funcionario("caixa", "Paula Caixa", "caixa123", "caixa", "Caixa")
+        elif demo and tem_admin_real:
+            self.stdout.write(self.style.WARNING(
+                "Administrador real detectado: usuários de demonstração "
+                "NÃO foram criados/reativados."))
 
         # Mesas do salão (12 mesas).
         mesas = {}
@@ -190,29 +221,37 @@ class Command(BaseCommand):
                 numero=numero,
                 defaults={"capacidade": 6 if numero in (3, 7, 10) else 4, "ativa": True})
 
-        cliente, criado = User.objects.get_or_create(
-            username="cliente",
-            defaults={"first_name": "Cliente Demonstração", "email": "cliente@meupedido.local"})
-        if criado:
-            cliente.set_password("cliente123")
-        cliente.save()
-        PerfilCliente.objects.update_or_create(usuario=cliente, defaults={
-            "telefone": "(86) 99999-0000", "rua": "Rua das Flores", "numero": "123",
-            "bairro": "Centro", "cidade": "Pedro II", "cep": "64255-000",
-            "referencia": "Perto da praça",
-        })
-
-        agora = timezone.now()
-        if not Pedido.objects.filter(origem__in=["entrega", "retirada"]).exists():
-            self._pedidos_delivery_exemplo(cliente, agora)
-        if not ContaMesa.objects.exists():
-            self._salao_exemplo(mesas, garcom, agora)
+        if criar_demo:
+            cliente, criado = User.objects.get_or_create(
+                username="cliente",
+                defaults={"first_name": "Cliente Demonstração",
+                          "email": "cliente@meupedido.local"})
+            if criado:
+                cliente.set_password("cliente123")
+                cliente.save()
+                PerfilCliente.objects.update_or_create(usuario=cliente, defaults={
+                    "telefone": "(86) 99999-0000", "rua": "Rua das Flores",
+                    "numero": "123", "bairro": "Centro", "cidade": "Pedro II",
+                    "cep": "64255-000", "referencia": "Perto da praça",
+                })
+            agora = timezone.now()
+            if not Pedido.objects.filter(origem__in=["entrega", "retirada"]).exists():
+                self._pedidos_delivery_exemplo(cliente, agora)
+            if garcom is not None and not ContaMesa.objects.exists():
+                self._salao_exemplo(mesas, garcom, agora)
 
         self.stdout.write(self.style.SUCCESS(
             f"Seed concluído: {Produto.objects.count()} produtos, {Cupom.objects.count()} cupons, "
             f"{Mesa.objects.count()} mesas, {Pedido.objects.count()} pedidos, "
             f"{ContaMesa.objects.count()} contas de mesa (exemplos não são duplicados)."))
-        self._logins()
+        if criar_demo:
+            self._logins()
+        else:
+            self.stdout.write(
+                "Modo cliente real (sem demonstração): nenhum usuário demo "
+                "criado. Crie o administrador do cliente com "
+                "'python manage.py preparar_cliente' e configure a pizzaria "
+                "em Painel → Configuração da pizzaria.")
 
     def _pedido_com_itens(self, itens, **campos):
         """Cria pedido + itens calculando o preço no servidor (como no site)."""

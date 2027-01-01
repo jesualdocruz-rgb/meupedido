@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block conteudo %}
 <section class="hero">
-  <div style="font-size:3.5rem">🍕</div>
-  <h1>Pizzaria Meu Pedido</h1>
-  <p>Pizzas artesanais, borda recheada e entrega rápida. Monte a sua do seu jeito!</p>
+  {% if pizzaria.logo_url %}<img src="{{ pizzaria.logo_url }}" alt="Logo {{ pizzaria.nome }}" style="max-height:110px;border-radius:14px">{% else %}<div style="font-size:3.5rem">🍕</div>{% endif %}
+  <h1>{{ pizzaria.nome }}</h1>
+  <p>{{ pizzaria.slogan }}</p>
+  {% if pizzaria.horario_funcionamento %}<p>🕐 {{ pizzaria.horario_funcionamento }}</p>{% endif %}
+  {% if pizzaria.whatsapp %}<p>💬 WhatsApp: <a href="{{ pizzaria.whatsapp_link }}" target="_blank" rel="noopener" style="color:#fff;font-weight:700">{{ pizzaria.whatsapp }}</a></p>{% endif %}
   <p><span class="selo">Cupom BEMVINDO10 = 10% OFF</span></p>
   <a class="btn btn-claro" href="{% url 'cardapio' %}">Ver o cardápio</a>
 </section>

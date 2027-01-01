@@ -4,13 +4,15 @@ A Vercel detecta ``api/index.py`` como função e carrega o objeto WSGI
 ``app`` (o Django). Todas as rotas são direcionadas para cá pelo
 ``vercel.json``.
 
-Banco de dados: na Vercel o sistema de arquivos do projeto é somente
-leitura, então o SQLite fica em ``/tmp`` (ver ``meupedido/settings.py``).
-Na inicialização a frio (cold start), se o banco estiver vazio, rodamos
-as migrações e o seed de demonstração para o cardápio e os logins demo
-existirem online. Atenção: esse banco é efêmero — dados criados online
-podem ser apagados quando a instância reinicia. É uma demonstração;
-para produção de verdade, use PostgreSQL (ver README).
+Banco de dados:
+- Cliente real: defina DATABASE_URL (PostgreSQL permanente) e
+  MEU_PEDIDO_DEMO=0 nas variáveis da Vercel. Na inicialização a frio só
+  rodamos as migrações; nenhum usuário demo é criado (o administrador do
+  cliente é criado uma vez com ``preparar_cliente``/``createsuperuser``).
+- Demonstração (sem DATABASE_URL): SQLite efêmero em ``/tmp``; se estiver
+  vazio, migrações + seed de demonstração recriam cardápio e logins demo.
+  Atenção: esse banco pode resetar quando a instância reinicia — serve
+  para apresentar, não para guardar dados de cliente.
 """
 
 import os
@@ -31,10 +33,13 @@ application = app
 
 
 def _preparar_banco_demo():
-    """Migra e popula o banco efêmero se ele estiver vazio."""
+    """Migra sempre; popula com seed só no modo demonstração vazio."""
+    from django.conf import settings
     from django.core.management import call_command
 
     call_command("migrate", run_syncdb=True, verbosity=0)
+    if not getattr(settings, "MEU_PEDIDO_DEMO", True):
+        return  # cliente real: banco permanente, sem seed de demonstração
     from pedidos.models import Produto
 
     if not Produto.objects.exists():

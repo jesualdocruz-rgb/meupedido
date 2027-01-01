@@ -16,12 +16,15 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import carrinho
-from .forms import (AdicionalForm, BordaForm, CadastroForm, CupomForm, FuncionarioForm,
+from .forms import (AdicionalForm, BordaForm, CadastroForm,
+                    ConfiguracaoPizzariaForm, CupomForm, FuncionarioForm,
                     PerfilForm, ProdutoForm)
 from .models import (
-    CARGO_POR_GRUPO, GRUPO_POR_CARGO, Adicional, Borda, Categoria, ContaMesa, Cupom,
-    ItemPedido, Mesa, Pedido, PerfilCliente, PerfilFuncionario, Produto, moeda,
+    CARGO_POR_GRUPO, GRUPO_POR_CARGO, Adicional, Borda, Categoria,
+    ConfiguracaoPizzaria, ContaMesa, Cupom, ItemPedido, Mesa, Pedido,
+    PerfilCliente, PerfilFuncionario, Produto, moeda,
 )
+from .seguranca import usuarios_demo_com_senha_padrao
 
 # ---------------------------------------------------------------- permissões
 
@@ -144,9 +147,13 @@ def carrinho_adicionar(request, pk):
 
 def carrinho_view(request):
     linhas, subtotal, desconto, taxa, total, cupom = carrinho.detalhar(request)
+    config = ConfiguracaoPizzaria.atual()
     return render(request, "pedidos/carrinho.html", {
         "linhas": linhas, "subtotal": subtotal, "desconto": desconto,
         "taxa_entrega": taxa, "total": total, "cupom": cupom,
+        "pedido_minimo": config.pedido_minimo,
+        "falta_minimo": moeda(max(config.pedido_minimo - (subtotal - desconto),
+                                  Decimal("0.00"))),
     })
 
 
@@ -192,7 +199,9 @@ def cadastro(request):
         if form.is_valid():
             usuario = form.save()
             login(request, usuario)
-            messages.success(request, "Cadastro realizado! Bem-vindo(a) à Meu Pedido.")
+            messages.success(
+                request,
+                f"Cadastro realizado! Bem-vindo(a) à {ConfiguracaoPizzaria.atual().nome}.")
             return redirect("home")
     else:
         form = CadastroForm()
@@ -202,6 +211,14 @@ def cadastro(request):
 @login_required
 def perfil(request):
     perfil_obj, _ = PerfilCliente.objects.get_or_create(usuario=request.user)
+    config = ConfiguracaoPizzaria.atual()
+    if config.pedido_minimo and (subtotal - desconto) < config.pedido_minimo:
+        falta = moeda(config.pedido_minimo - (subtotal - desconto))
+        messages.warning(
+            request,
+            f"Pedido mínimo de R$ {config.pedido_minimo}: faltam R$ {falta} "
+            "em produtos para finalizar. Adicione mais itens ao carrinho.")
+        return redirect("carrinho")
     if request.method == "POST":
         form = PerfilForm(request.POST, instance=perfil_obj)
         if form.is_valid():
@@ -220,6 +237,14 @@ def checkout(request):
         messages.warning(request, "Seu carrinho está vazio.")
         return redirect("cardapio")
     perfil_obj, _ = PerfilCliente.objects.get_or_create(usuario=request.user)
+    config = ConfiguracaoPizzaria.atual()
+    if config.pedido_minimo and (subtotal - desconto) < config.pedido_minimo:
+        falta = moeda(config.pedido_minimo - (subtotal - desconto))
+        messages.warning(
+            request,
+            f"Pedido mínimo de R$ {config.pedido_minimo}: faltam R$ {falta} "
+            "em produtos para finalizar. Adicione mais itens ao carrinho.")
+        return redirect("carrinho")
     if request.method == "POST":
         modalidade = request.POST.get("modalidade", "entrega")
         pagamento = request.POST.get("forma_pagamento", "pix")
@@ -365,7 +390,32 @@ def admin_dashboard(request):
         ).distinct().count(),
     }
     ctx["vendas_salao_hoje"] = ctx["hoje"]["valor_salao"]
+    # Aviso de segurança do primeiro cliente (só para o administrador).
+    ctx["usuarios_demo_senha_padrao"] = (
+        usuarios_demo_com_senha_padrao() if request.user.is_staff else [])
     return render(request, "pedidos/admin_dashboard.html", ctx)
+
+
+@admin_required
+def admin_configuracao(request):
+    """Configuração da pizzaria do cliente (só administrador)."""
+    config = ConfiguracaoPizzaria.atual()
+    if request.method == "POST":
+        form = ConfiguracaoPizzariaForm(request.POST, instance=config)
+        if form.is_valid():
+            form.save()
+            messages.success(
+                request,
+                f"Configuração salva! O site agora é da {config.nome}: "
+                "nome, cor, taxa de entrega e contatos já valem nas telas "
+                "do cliente e na impressão.")
+            return redirect("admin_configuracao")
+    else:
+        form = ConfiguracaoPizzariaForm(instance=config)
+    return render(request, "pedidos/admin_configuracao.html", {
+        "form": form, "config": config,
+        "usuarios_demo_senha_padrao": usuarios_demo_com_senha_padrao(),
+    })
 
 
 @painel_required

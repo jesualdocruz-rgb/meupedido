@@ -5,7 +5,8 @@ from django.contrib.auth.models import Group, User
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Adicional, Borda, Cupom, Pedido, Produto
+from .models import (Adicional, Borda, ConfiguracaoPizzaria, ContaMesa, Cupom,
+                     Mesa, Pedido, Produto)
 
 
 class BaseTest(TestCase):
@@ -597,3 +598,214 @@ class ImagensProdutosTest(BaseTest):
         calabresa.refresh_from_db()
         self.assertEqual(calabresa.imagem, "pizza-pepperoni.jpg")
         self.assertEqual(Produto.objects.count(), 20)
+
+
+class PrimeiroClienteTest(TestCase):
+    """Configuração da pizzaria, segurança demo, seed e backup."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            "dono", password="senha-forte-123", is_staff=True, is_superuser=True)
+        self.cliente = User.objects.create_user(
+            "maria", password="senha-forte-123", first_name="Maria")
+        grupo_caixa = Group.objects.create(name="Caixa")
+        self.caixa = User.objects.create_user("caixa-real", password="senha-forte-123")
+        self.caixa.groups.add(grupo_caixa)
+        self.pizza = Produto.objects.create(
+            nome="Calabresa", tipo="pizza", preco=Decimal("45.00"),
+            preco_p=Decimal("29.90"), preco_m=Decimal("45.00"),
+            preco_g=Decimal("55.90"), ativo=True)
+
+    def _configurar(self, **campos):
+        config = ConfiguracaoPizzaria.atual()
+        for campo, valor in campos.items():
+            setattr(config, campo, valor)
+        config.save()
+        return config
+
+    def test_configuracao_padrao_e_registro_unico(self):
+        config = ConfiguracaoPizzaria.atual()
+        self.assertEqual(config.nome, "Meu Pedido")
+        self.assertEqual(config.taxa_entrega, Decimal("7.00"))
+        outra = ConfiguracaoPizzaria(nome="Outra")
+        outra.save()
+        self.assertEqual(ConfiguracaoPizzaria.objects.count(), 1)
+        self.assertEqual(ConfiguracaoPizzaria.atual().nome, "Outra")
+
+    def test_so_admin_edita_configuracao(self):
+        url = reverse("admin_configuracao")
+        self.assertEqual(self.client.get(url).status_code, 302)  # deslogado
+        self.client.force_login(self.cliente)
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.caixa)  # caixa vê painel, mas não configura
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        resposta = self.client.post(url, {
+            "nome": "Pizzaria do Sol", "slogan": "A melhor da cidade",
+            "whatsapp": "(86) 98888-7777", "telefone": "",
+            "endereco": "Rua A, 100 — Centro, Pedro II",
+            "taxa_entrega": "9.50", "pedido_minimo": "30.00",
+            "horario_funcionamento": "Ter a dom, 18h às 23h",
+            "cor_principal": "#1b5e20", "logo_url": "https://exemplo.com/logo.png",
+        })
+        self.assertRedirects(resposta, url)
+        config = ConfiguracaoPizzaria.atual()
+        self.assertEqual(config.nome, "Pizzaria do Sol")
+        self.assertEqual(config.taxa_entrega, Decimal("9.50"))
+        self.assertEqual(config.whatsapp_link, "https://wa.me/5586988887777")
+
+    def test_configuracao_aparece_no_cliente_e_na_impressao(self):
+        self._configurar(nome="Pizzaria do Sol", slogan="A melhor da cidade",
+                         whatsapp="(86) 98888-7777",
+                         endereco="Rua A, 100 — Centro",
+                         horario_funcionamento="Ter a dom, 18h às 23h",
+                         cor_principal="#1b5e20",
+                         logo_url="https://exemplo.com/logo.png")
+        for nome_url in ("home", "cardapio"):
+            resposta = self.client.get(reverse(nome_url))
+            self.assertContains(resposta, "Pizzaria do Sol")
+            self.assertContains(resposta, "https://wa.me/5586988887777")
+            self.assertContains(resposta, "#1b5e20")
+            self.assertContains(resposta, "https://exemplo.com/logo.png")
+        # Comanda e conta impressas com o nome/contatos da pizzaria.
+        mesa = Mesa.objects.create(numero=1)
+        conta = ContaMesa.objects.create(mesa=mesa, cliente_nome="Maria")
+        pedido = Pedido.objects.create(
+            cliente=None, origem="salao", modalidade="salao", conta=conta,
+            forma_pagamento="mesa", total=Decimal("45.00"))
+        self.client.force_login(self.admin)
+        comanda = self.client.get(reverse("imprimir_comanda", args=[pedido.pk]))
+        self.assertContains(comanda, "PIZZARIA DO SOL")
+        conta_imp = self.client.get(reverse("imprimir_conta", args=[conta.pk]))
+        self.assertContains(conta_imp, "PIZZARIA DO SOL")
+        self.assertContains(conta_imp, "Rua A, 100")
+        self.assertContains(conta_imp, "(86) 98888-7777")
+
+    def test_taxa_de_entrega_e_pedido_minimo_da_configuracao(self):
+        self._configurar(taxa_entrega=Decimal("9.50"),
+                         pedido_minimo=Decimal("60.00"))
+        self.client.force_login(self.cliente)
+        self.client.post(reverse("carrinho_adicionar", args=[self.pizza.pk]),
+                         {"quantidade": 1, "tamanho": "M"})
+        carrinho_resp = self.client.get(reverse("carrinho"))
+        self.assertContains(carrinho_resp, "9,50")   # taxa nova no carrinho
+        self.assertContains(carrinho_resp, "60,00")  # pedido mínimo avisado
+        # Abaixo do mínimo: checkout volta para o carrinho, sem criar pedido.
+        resposta = self.client.get(reverse("checkout"))
+        self.assertRedirects(resposta, reverse("carrinho"))
+        self.assertEqual(Pedido.objects.count(), 0)
+        # Atingindo o mínimo, o pedido sai com a taxa configurada.
+        self.client.post(reverse("carrinho_adicionar", args=[self.pizza.pk]),
+                         {"quantidade": 1, "tamanho": "M"})
+        resposta = self.client.post(reverse("checkout"), {
+            "modalidade": "entrega", "forma_pagamento": "pix",
+            "endereco": "Rua B, 200 — Centro", "telefone": "(86) 98888-7777",
+        })
+        pedido = Pedido.objects.get()
+        self.assertEqual(pedido.taxa_entrega, Decimal("9.50"))
+        self.assertEqual(pedido.total, Decimal("99.50"))
+
+    def test_aviso_senha_demo_no_painel_e_some_apos_trocar(self):
+        User.objects.create_user("admin", password="admin123",
+                                 is_staff=True, is_superuser=True)
+        User.objects.create_user("garcom", password="garcom123")
+        self.client.force_login(self.admin)
+        resposta = self.client.get(reverse("admin_dashboard"))
+        self.assertContains(resposta, "usuários de demonstração")
+        self.assertContains(resposta, "admin, garcom")
+        # Trocar a senha e desativar o outro some com o aviso.
+        demo_admin = User.objects.get(username="admin")
+        demo_admin.set_password("senha-nova-forte-789")
+        demo_admin.save()
+        User.objects.filter(username="garcom").update(is_active=False)
+        resposta = self.client.get(reverse("admin_dashboard"))
+        self.assertNotContains(resposta, "usuários de demonstração")
+
+    def test_preparar_cliente_cria_admin_e_desativa_demo(self):
+        import os
+        from io import StringIO
+        from unittest.mock import patch
+
+        from django.core.management import call_command
+        User.objects.create_user("admin", password="admin123",
+                                 is_staff=True, is_superuser=True)
+        User.objects.create_user("garcom", password="garcom123")
+        with patch.dict(os.environ, {"SENHA_TESTE_ADMIN": "senha-do-cliente-456"}):
+            call_command("preparar_cliente", admin_usuario="dona-maria",
+                         admin_nome="Maria Dona", senha_env="SENHA_TESTE_ADMIN",
+                         stdout=StringIO())
+        dona = User.objects.get(username="dona-maria")
+        self.assertTrue(dona.is_staff and dona.is_superuser and dona.is_active)
+        self.assertTrue(dona.check_password("senha-do-cliente-456"))
+        self.assertFalse(User.objects.get(username="admin").is_active)
+        self.assertFalse(User.objects.get(username="garcom").is_active)
+
+    def test_seed_sem_demo_nao_cria_usuarios_demo(self):
+        from django.core.management import call_command
+        from django.test import override_settings
+        with override_settings(MEU_PEDIDO_DEMO=False):
+            call_command("seed", verbosity=0)
+        self.assertEqual(Produto.objects.count(), 20)
+        self.assertTrue(ConfiguracaoPizzaria.objects.exists())
+        self.assertEqual(Mesa.objects.count(), 12)
+        for username in ("admin", "garcom", "cozinha", "caixa", "cliente"):
+            self.assertFalse(User.objects.filter(username=username).exists(),
+                             username)
+        self.assertEqual(Pedido.objects.count(), 0)
+        self.assertEqual(Cupom.objects.count(), 0)
+
+    def test_seed_nao_reativa_demo_desativado_nem_reseta_senha(self):
+        from django.core.management import call_command
+        garcom = User.objects.create_user("garcom", password="senha-trocada-123")
+        garcom.is_active = False
+        garcom.save()
+        call_command("seed", verbosity=0)
+        garcom.refresh_from_db()
+        self.assertFalse(garcom.is_active)
+        self.assertTrue(garcom.check_password("senha-trocada-123"))
+
+    def test_exportar_dados_json_e_csv_sem_senhas(self):
+        import csv
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from django.core.management import call_command
+        self._configurar(nome="Pizzaria do Sol")
+        Pedido.objects.create(cliente=self.cliente, total=Decimal("45.00"))
+        with tempfile.TemporaryDirectory() as pasta:
+            destino = Path(pasta) / "backup.json"
+            call_command("exportar_dados", formato="json",
+                         saida=str(destino), verbosity=0)
+            dados = json.loads(destino.read_text(encoding="utf-8"))
+            self.assertEqual(dados["configuracao_pizzaria"]["nome"],
+                             "Pizzaria do Sol")
+            self.assertEqual(len(dados["produtos"]), 1)
+            self.assertEqual(len(dados["pedidos"]), 1)
+            texto = destino.read_text(encoding="utf-8")
+            self.assertNotIn("password", texto)
+            self.assertNotIn("pbkdf2", texto)
+
+            pasta_csv = Path(pasta) / "csv"
+            call_command("exportar_dados", formato="csv",
+                         saida=str(pasta_csv), verbosity=0)
+            for arquivo in ("produtos.csv", "clientes.csv", "pedidos.csv",
+                            "itens_pedido.csv", "contas_mesa.csv"):
+                self.assertTrue((pasta_csv / arquivo).exists(), arquivo)
+            with (pasta_csv / "produtos.csv").open(encoding="utf-8-sig") as f:
+                linhas = list(csv.DictReader(f))
+            self.assertEqual(linhas[0]["nome"], "Calabresa")
+
+    def test_database_url_postgres_e_parseada(self):
+        from meupedido.settings import database_from_url
+        config = database_from_url(
+            "postgresql://usuario:senha%40forte@host.exemplo:6543/meupedido"
+            "?sslmode=require")
+        self.assertEqual(config["ENGINE"], "django.db.backends.postgresql")
+        self.assertEqual(config["NAME"], "meupedido")
+        self.assertEqual(config["USER"], "usuario")
+        self.assertEqual(config["PASSWORD"], "senha@forte")
+        self.assertEqual(config["HOST"], "host.exemplo")
+        self.assertEqual(config["PORT"], "6543")
+        self.assertEqual(config["OPTIONS"], {"sslmode": "require"})

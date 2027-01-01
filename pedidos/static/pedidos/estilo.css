@@ -5,7 +5,8 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background
 a{color:var(--vermelho)}
 .topo{background:linear-gradient(90deg,var(--vermelho),var(--laranja));color:#fff;padding:.7rem 0;position:sticky;top:0;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .topo .container{display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:center}
-.logo{font-size:1.5rem;font-weight:800;color:#fff;text-decoration:none}
+.logo{font-size:1.5rem;font-weight:800;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:.5rem}
+.logo-img{height:42px;width:auto;max-width:140px;object-fit:contain;border-radius:8px;background:#fff;padding:2px}
 .topo nav{display:flex;flex-wrap:wrap;gap:.9rem;margin-left:auto;align-items:center}
 .topo nav a{color:#fff;text-decoration:none;font-weight:600}
 .topo nav a:hover{text-decoration:underline}

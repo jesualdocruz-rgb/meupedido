@@ -2,7 +2,8 @@ from django.contrib import admin
 from django.templatetags.static import static
 from django.utils.html import format_html
 
-from .models import (Adicional, Borda, Categoria, ContaMesa, Cupom, ItemPedido, Mesa,
+from .models import (Adicional, Borda, Categoria, ConfiguracaoPizzaria, ContaMesa,
+                     Cupom, ItemPedido, Mesa,
                      Pedido, PerfilCliente, PerfilFuncionario, Produto)
 
 
@@ -77,3 +78,15 @@ class ContaMesaAdmin(admin.ModelAdmin):
 class PerfilFuncionarioAdmin(admin.ModelAdmin):
     list_display = ["usuario", "cargo", "telefone"]
     list_filter = ["cargo"]
+
+
+@admin.register(ConfiguracaoPizzaria)
+class ConfiguracaoPizzariaAdmin(admin.ModelAdmin):
+    list_display = ["nome", "whatsapp", "taxa_entrega", "pedido_minimo"]
+
+    def has_add_permission(self, request):
+        # Registro único: edite o existente (ou use o painel da pizzaria).
+        return not ConfiguracaoPizzaria.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False

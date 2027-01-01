@@ -1,9 +1,12 @@
 {% extends "pedidos/_impressao_base.html" %}
-{% block titulo %}Conta da Mesa {{ conta.mesa.numero }} — Meu Pedido{% endblock %}
+{% block titulo %}Conta da Mesa {{ conta.mesa.numero }} — {{ pizzaria.nome }}{% endblock %}
 {% block bobina %}
 <div class="centro">
-  <div class="grande">🍕 MEU PEDIDO</div>
-  <div>Pizzaria — conta do cliente</div>
+  <div class="grande">🍕 {{ pizzaria.nome|upper }}</div>
+  <div>Conta do cliente</div>
+  {% if pizzaria.endereco %}<div>{{ pizzaria.endereco }}</div>{% endif %}
+  {% if pizzaria.whatsapp %}<div>WhatsApp: {{ pizzaria.whatsapp }}</div>{% endif %}
+  {% if pizzaria.telefone %}<div>Telefone: {{ pizzaria.telefone }}</div>{% endif %}
   <div class="grande">MESA {{ conta.mesa.numero }}</div>
   {% if conta.status == "fechada" %}<div><strong>CONTA PAGA</strong></div>{% endif %}
 </div>

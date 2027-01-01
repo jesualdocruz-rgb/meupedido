@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titulo %}Meu carrinho — Meu Pedido{% endblock %}
+{% block titulo %}Meu carrinho — {{ pizzaria.nome }}{% endblock %}
 {% block conteudo %}
 <h1>🛒 Meu carrinho</h1>
 {% if linhas %}
@@ -40,6 +40,10 @@
   <div class="total-linha"><span>Desconto</span><span>- R$ {{ desconto }}</span></div>
   <div class="total-linha"><span>Taxa de entrega (retirada = grátis)</span><span>R$ {{ taxa_entrega }}</span></div>
   <div class="total-linha total-final"><span>Total com entrega</span><span>R$ {{ total }}</span></div>
+  {% if pedido_minimo and falta_minimo %}
+  <p class="alerta alerta-warning">Pedido mínimo de R$ {{ pedido_minimo }}:
+    faltam <strong>R$ {{ falta_minimo }}</strong> em produtos para finalizar.</p>
+  {% endif %}
   <p style="margin-top:1rem">
     <a class="btn btn-verde" href="{% url 'checkout' %}">Finalizar pedido →</a>
     <a class="btn btn-outline" href="{% url 'cardapio' %}">Continuar comprando</a>

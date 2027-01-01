@@ -1,4 +1,5 @@
 Django==5.2.20
 whitenoise==6.8.2
-# Para usar PostgreSQL em produção (opcional), descomente a linha abaixo:
-# psycopg[binary]==3.2.9
+# PostgreSQL permanente do cliente real (DATABASE_URL). O binário já vem
+# pronto, sem precisar compilar nada; o uso local com SQLite não depende dele.
+psycopg[binary]==3.2.9

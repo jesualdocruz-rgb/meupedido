@@ -2,7 +2,7 @@
 {% block titulo %}Comanda do pedido #{{ pedido.pk }} — Cozinha{% endblock %}
 {% block bobina %}
 <div class="centro">
-  <div class="grande">🍕 MEU PEDIDO</div>
+  <div class="grande">🍕 {{ pizzaria.nome|upper }}</div>
   <div>COMANDA DA COZINHA</div>
   <div class="grande">PEDIDO #{{ pedido.pk }}</div>
   <div class="grande">{{ pedido.rotulo_origem|upper }}</div>
